@@ -44,6 +44,8 @@ import type { TrackSearchItem } from '@/features/tracks/schemas/track-search.sch
 
 import { fetchCatalogSearch } from '@/features/catalog-search/api/search';
 
+const MIN_SEARCH_LENGTH = 2;
+
 function formatRating(
   averageScore: number | null | undefined,
   reviewCount: number | null | undefined,
@@ -289,6 +291,7 @@ export function CatalogSearch() {
   const query = debouncedValue.trim();
 
   const isDebouncing = inputValue.trim() !== query;
+  const canSearch = query.length >= MIN_SEARCH_LENGTH;
 
   const artistQuery = useQuery({
     queryKey: queryKeys.artists.search(query),
@@ -304,7 +307,7 @@ export function CatalogSearch() {
         invalidResponseCode: 'INVALID_ARTIST_SEARCH_RESPONSE',
         invalidResponseMessage: 'O serviço retornou dados inválidos para artistas.',
       }),
-    enabled: query.length > 0,
+    enabled: canSearch,
     staleTime: 30_000,
   });
 
@@ -322,7 +325,7 @@ export function CatalogSearch() {
         invalidResponseCode: 'INVALID_ALBUM_SEARCH_RESPONSE',
         invalidResponseMessage: 'O serviço retornou dados inválidos para álbuns.',
       }),
-    enabled: query.length > 0,
+    enabled: canSearch,
     staleTime: 30_000,
   });
 
@@ -340,7 +343,7 @@ export function CatalogSearch() {
         invalidResponseCode: 'INVALID_TRACK_SEARCH_RESPONSE',
         invalidResponseMessage: 'O serviço retornou dados inválidos para faixas.',
       }),
-    enabled: query.length > 0,
+    enabled: canSearch,
     staleTime: 30_000,
   });
 
@@ -436,6 +439,12 @@ export function CatalogSearch() {
 
             <p className="mt-3 text-sm text-muted-foreground">
               Digite um termo para pesquisar artistas, álbuns e faixas.
+            </p>
+          </div>
+        ) : inputValue.trim().length < MIN_SEARCH_LENGTH ? (
+          <div className="rounded-xl bg-muted/50 px-5 py-8 text-center">
+            <p className="text-sm text-muted-foreground">
+              Digite pelo menos {MIN_SEARCH_LENGTH} caracteres para pesquisar o catálogo.
             </p>
           </div>
         ) : (
