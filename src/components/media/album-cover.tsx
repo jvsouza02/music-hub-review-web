@@ -1,7 +1,8 @@
 'use client';
+/* eslint-disable @next/next/no-img-element -- Intentional: getImageProps preserves Next.js image optimization while native img avoids inline styles blocked by the strict CSP. */
 
 import { useState } from 'react';
-import Image from 'next/image';
+import { getImageProps } from 'next/image';
 import { Disc3 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -11,6 +12,15 @@ type AlbumCoverProps = {
   alt: string;
   className?: string;
   sizes?: string;
+  loading?: 'eager' | 'lazy';
+};
+
+type CspSafeImageProps = {
+  src: string;
+  alt: string;
+  sizes: string;
+  loading: 'eager' | 'lazy';
+  onError: () => void;
 };
 
 function isAllowedCoverArtUrl(value: string): boolean {
@@ -35,11 +45,42 @@ function isAllowedCoverArtUrl(value: string): boolean {
   }
 }
 
+function CspSafeImage({
+  src,
+  alt,
+  sizes,
+  loading,
+  onError,
+}: CspSafeImageProps) {
+  const { style: _style, ...imageProps } = getImageProps({
+    src,
+    alt,
+    width: 250,
+    height: 250,
+    sizes,
+    loading,
+  }).props;
+
+  void _style;
+
+  return (
+    <>
+      <img
+        {...imageProps}
+        alt={alt}
+        className="absolute inset-0 h-full w-full max-w-none object-cover object-center transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+        onError={onError}
+      />
+    </>
+  );
+}
+
 export function AlbumCover({
   src,
   alt,
   className,
   sizes = '(max-width: 640px) 44vw, (max-width: 1024px) 28vw, 220px',
+  loading = 'lazy',
 }: AlbumCoverProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
@@ -64,13 +105,11 @@ export function AlbumCover({
           <Disc3 aria-hidden="true" className="size-12 opacity-60" />
         </div>
       ) : (
-        <Image
+        <CspSafeImage
           src={imageSrc}
           alt={alt}
-          fill
           sizes={sizes}
-          loading="lazy"
-          className="absolute inset-0 h-full w-full max-w-none object-cover object-center transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+          loading={loading}
           onError={() => setFailedSrc(imageSrc)}
         />
       )}

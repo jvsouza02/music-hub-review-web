@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
-import { Geist_Mono, Inter, Manrope } from 'next/font/google';
+import { Inter, Manrope } from 'next/font/google';
+import Script from 'next/script';
 
 import './globals.css';
 
@@ -18,12 +19,6 @@ const inter = Inter({
 
 const manrope = Manrope({
   variable: '--font-manrope',
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
   subsets: ['latin'],
   display: 'swap',
 });
@@ -60,14 +55,23 @@ export default async function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${inter.variable} ${manrope.variable} ${geistMono.variable}`}
+      className={`${inter.variable} ${manrope.variable}`}
       suppressHydrationWarning
     >
       <body>
+        <Script
+          id="zod-csp-bootstrap"
+          strategy="beforeInteractive"
+          nonce={nonce}
+          dangerouslySetInnerHTML={{
+            __html:
+              'globalThis.__zod_globalConfig = Object.assign(globalThis.__zod_globalConfig ?? {}, { jitless: true });',
+          }}
+        />
         <Providers nonce={nonce}>
           <a
             href="#main-content"
-            className="sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:not-sr-only focus:rounded-lg focus:bg-primary focus:px-5 focus:py-3 focus:text-primary-foreground focus:shadow-popover"
+            className="sr-only focus:fixed focus:top-4 focus:left-4 focus:z-100 focus:not-sr-only focus:rounded-lg focus:bg-primary focus:px-5 focus:py-3 focus:text-primary-foreground focus:shadow-popover"
           >
             Pular para o conteúdo
           </a>
