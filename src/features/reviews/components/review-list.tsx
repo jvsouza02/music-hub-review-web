@@ -1,9 +1,11 @@
 import type { ReviewResponse } from '@/lib/api/generated/types.gen';
+import { ReviewActions } from '@/features/reviews/components/review-actions';
 
 type ReviewListProps = {
   reviews: ReviewResponse[];
   authors: Record<string, string>;
   totalCount: number;
+  currentUserId: string | null;
 };
 
 function formatScore(score: number): string {
@@ -26,7 +28,12 @@ function formatDate(value: string | null): string | null {
   }).format(date);
 }
 
-export function ReviewList({ reviews, authors, totalCount }: ReviewListProps) {
+export function ReviewList({
+  reviews,
+  authors,
+  totalCount,
+  currentUserId,
+}: ReviewListProps) {
   return (
     <section className="space-y-5">
       <div className="space-y-1">
@@ -91,6 +98,13 @@ export function ReviewList({ reviews, authors, totalCount }: ReviewListProps) {
                     <span className="italic">Avaliação sem comentário.</span>
                   )}
                 </p>
+                {currentUserId === review.user_id && (
+                  <ReviewActions
+                    reviewId={review.id}
+                    score={review.score}
+                    body={review.body}
+                  />
+                )}
               </article>
             );
           })}

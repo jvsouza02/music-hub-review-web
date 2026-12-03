@@ -2,9 +2,14 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
+import { ReviewScoreInput } from '@/features/reviews/components/review-score-input';
+import {
+  getCsrfToken,
+  getResponseMessage,
+} from '@/features/reviews/api/client';
 
 import {
   createReviewSchema,
@@ -20,53 +25,6 @@ type Feedback = {
   message: string;
   showLoginLink?: boolean;
 };
-
-const scoreOptions = Array.from({ length: 10 }, (_, index) => (index + 1) * 0.5);
-
-function isCsrfResponse(value: unknown): value is { csrfToken: string } {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'csrfToken' in value &&
-    typeof value.csrfToken === 'string'
-  );
-}
-
-async function getCsrfToken(): Promise<string> {
-  const response = await fetch('/api/auth/csrf', {
-    method: 'GET',
-    headers: {
-      Accept: 'application/json',
-    },
-    cache: 'no-store',
-  });
-
-  const payload: unknown = await response.json().catch(() => null);
-
-  if (!response.ok || !isCsrfResponse(payload)) {
-    throw new Error('Não foi possível validar a solicitação. Tente novamente.');
-  }
-
-  return payload.csrfToken;
-}
-
-async function getResponseMessage(response: Response): Promise<string | null> {
-  const payload: unknown = await response.json().catch(() => null);
-
-  if (typeof payload !== 'object' || payload === null) {
-    return null;
-  }
-
-  if ('message' in payload && typeof payload.message === 'string') {
-    return payload.message;
-  }
-
-  if ('detail' in payload && typeof payload.detail === 'string') {
-    return payload.detail;
-  }
-
-  return null;
-}
 
 export function ReviewForm({ trackMbid }: ReviewFormProps) {
   return <ReviewFormFields key={trackMbid} trackMbid={trackMbid} />;
@@ -182,7 +140,7 @@ function ReviewFormFields({ trackMbid }: ReviewFormProps) {
         <h2 className="text-xl font-semibold">Avalie esta faixa</h2>
 
         <p className="text-sm text-muted-foreground">
-          Compartilhe sua opinião e atribua uma nota de 0,5 a 5.
+          Compartilhe sua opinião e atribua uma nota de 0 a 5.
         </p>
       </div>
 
@@ -196,32 +154,24 @@ function ReviewFormFields({ trackMbid }: ReviewFormProps) {
         )}
 
         <div className="space-y-2">
-          <label htmlFor="review-score" className="text-sm font-medium">
-            Sua nota
-          </label>
-
-          <select
-            id="review-score"
-            {...register('score', { valueAsNumber: true })}
-            aria-invalid={Boolean(errors.score)}
-            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            {scoreOptions.map((score) => (
-              <option key={score} value={score}>
-                {score.toLocaleString('pt-BR', {
-                  minimumFractionDigits: 1,
-                  maximumFractionDigits: 1,
-                })}{' '}
-                / 5
-              </option>
-            ))}
-          </select>
-
-          {errors.score && (
-            <p role="alert" className="text-sm text-destructive">
-              Selecione uma nota entre 0,5 e 5, em intervalos de 0,5.
-            </p>
-          )}
+          <Controller
+            control={control}
+            name="score"
+            render={({ field }) => (
+              <ReviewScoreInput
+                name={field.name}
+                value={field.value}
+                onChange={(score) => field.onChange(score)}
+                onBlur={field.onBlur}
+                disabled={isSubmitting}
+                error={
+                  errors.score
+                    ? 'Selecione uma nota entre 0 e 5, em intervalos de 0,5.'
+                    : undefined
+                }
+              />
+            )}
+          />
         </div>
 
         <div className="space-y-2">

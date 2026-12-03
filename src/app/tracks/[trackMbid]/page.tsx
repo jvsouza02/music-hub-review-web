@@ -11,6 +11,7 @@ import { fetchPublicUser } from '@/features/users/api/server';
 
 import { ReviewForm } from '@/features/reviews/components/review-form';
 import { ReviewList } from '@/features/reviews/components/review-list';
+import { getCurrentUser } from '@/lib/auth/session';
 
 type TrackPageProps = {
   params: Promise<{
@@ -58,7 +59,12 @@ export default async function TrackDetailsPage({ params }: TrackPageProps) {
 
   const reviewCount = track.review_count ?? 0;
 
-  const reviews = track.id ? await fetchReviewsByTrack(track.id) : [];
+  const [reviews, currentUser] = await Promise.all([
+    track.id
+      ? fetchReviewsByTrack(track.id)
+      : Promise.resolve([]),
+    getCurrentUser().catch(() => null),
+  ]);
 
   const uniqueUserIds = [...new Set(reviews.map((review) => review.user_id))];
 
@@ -125,7 +131,12 @@ export default async function TrackDetailsPage({ params }: TrackPageProps) {
       </section>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
-        <ReviewList reviews={reviews} authors={authors} totalCount={reviewCount} />
+        <ReviewList
+          reviews={reviews}
+          authors={authors}
+          totalCount={reviewCount}
+          currentUserId={currentUser?.id ?? null}
+        />
 
         <aside>
           <div className="lg:sticky lg:top-24">

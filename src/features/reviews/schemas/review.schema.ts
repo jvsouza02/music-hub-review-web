@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const reviewScoreSchema = z.number().min(0.5).max(5).multipleOf(0.5);
+const reviewScoreSchema = z.number().min(0).max(5).multipleOf(0.5);
 
 export const createReviewSchema = z
   .object({
