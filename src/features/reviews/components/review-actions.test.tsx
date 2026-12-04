@@ -14,6 +14,14 @@ import {
   waitFor,
 } from '@testing-library/react';
 
+import {
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+
+import type { ReactElement } from 'react';
+import type { ReviewResponse } from '@/lib/api/generated/types.gen';
+
 import { ReviewActions } from './review-actions';
 
 const { refreshMock } = vi.hoisted(() => ({
@@ -26,6 +34,34 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
+const reviewId = '5fc127b1-7033-462a-aacd-b76cc3f3a6f3';
+
+const trackId = '2d21e8a4-3a61-4e44-9f1c-8b6a7f3d2c10';
+
+const userId = '8fc127b1-7033-462a-aacd-b76cc3f3a6f3';
+
+const csrfToken = 'test-csrf-token';
+
+function renderWithQueryClient(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+        staleTime: Infinity,
+      },
+      mutations: {
+        retry: false,
+      },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      {ui}
+    </QueryClientProvider>,
+  );
+}
+
 function createResponse(
   payload: unknown,
   status = 200,
@@ -37,9 +73,22 @@ function createResponse(
   } as unknown as Response;
 }
 
-describe('ReviewActions', () => {
-  const reviewId = '5fc127b1-7033-462a-aacd-b76cc3f3a6f3';
+function createReviewResponse(
+  overrides: Partial<ReviewResponse> = {},
+): ReviewResponse {
+  return {
+    id: reviewId,
+    user_id: userId,
+    track_id: trackId,
+    score: 4.5,
+    body: 'Original review',
+    created_at: '2026-12-04T12:00:00Z',
+    updated_at: '2026-12-04T12:00:00Z',
+    ...overrides,
+  };
+}
 
+describe('ReviewActions', () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
@@ -55,8 +104,9 @@ describe('ReviewActions', () => {
   });
 
   it('renders edit and delete actions', () => {
-    render(
+    renderWithQueryClient(
       <ReviewActions
+        trackId={trackId}
         reviewId={reviewId}
         score={4.5}
         body="Original review"
@@ -80,15 +130,21 @@ describe('ReviewActions', () => {
     fetchMock
       .mockResolvedValueOnce(
         createResponse({
-          csrfToken: 'test-csrf-token',
+          csrfToken,
         }),
       )
       .mockResolvedValueOnce(
-        createResponse({}),
+        createResponse(
+          createReviewResponse({
+            score: 2.5,
+            body: 'Updated review',
+          }),
+        ),
       );
 
-    render(
+    renderWithQueryClient(
       <ReviewActions
+        trackId={trackId}
         reviewId={reviewId}
         score={4.5}
         body="Original review"
@@ -136,28 +192,38 @@ describe('ReviewActions', () => {
       new_body: 'Updated review',
     });
 
-    expect(request.headers['X-CSRF-Token']).toBe(
-      'test-csrf-token',
-    );
+    expect(request.headers['X-CSRF-Token']).toBe(csrfToken);
 
     await waitFor(() => {
-      expect(refreshMock).toHaveBeenCalled();
+      expect(refreshMock).toHaveBeenCalledTimes(1);
     });
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Editar avaliação',
+      }),
+    ).toBeInTheDocument();
   });
 
   it('allows clearing the review comment', async () => {
     fetchMock
       .mockResolvedValueOnce(
         createResponse({
-          csrfToken: 'test-csrf-token',
+          csrfToken,
         }),
       )
       .mockResolvedValueOnce(
-        createResponse({}),
+        createResponse(
+          createReviewResponse({
+            score: 4.5,
+            body: '',
+          }),
+        ),
       );
 
-    render(
+    renderWithQueryClient(
       <ReviewActions
+        trackId={trackId}
         reviewId={reviewId}
         score={4.5}
         body="Original review"
@@ -195,13 +261,18 @@ describe('ReviewActions', () => {
       new_score_value: 4.5,
       new_body: '',
     });
+
+    await waitFor(() => {
+      expect(refreshMock).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('does not delete when confirmation is cancelled', async () => {
     vi.mocked(window.confirm).mockReturnValue(false);
 
-    render(
+    renderWithQueryClient(
       <ReviewActions
+        trackId={trackId}
         reviewId={reviewId}
         score={4.5}
         body="Original review"
@@ -217,21 +288,24 @@ describe('ReviewActions', () => {
     expect(window.confirm).toHaveBeenCalled();
 
     expect(fetchMock).not.toHaveBeenCalled();
+
+    expect(refreshMock).not.toHaveBeenCalled();
   });
 
   it('deletes the review and refreshes the page', async () => {
     fetchMock
       .mockResolvedValueOnce(
         createResponse({
-          csrfToken: 'test-csrf-token',
+          csrfToken,
         }),
       )
       .mockResolvedValueOnce(
         createResponse(null, 204),
       );
 
-    render(
+    renderWithQueryClient(
       <ReviewActions
+        trackId={trackId}
         reviewId={reviewId}
         score={4.5}
         body="Original review"
@@ -253,22 +327,20 @@ describe('ReviewActions', () => {
     expect(url).toBe(`/api/reviews/${reviewId}`);
     expect(request.method).toBe('DELETE');
 
-    expect(request.headers['X-CSRF-Token']).toBe(
-      'test-csrf-token',
-    );
-
-    await waitFor(() => {
-      expect(refreshMock).toHaveBeenCalled();
-    });
+    expect(request.headers['X-CSRF-Token']).toBe(csrfToken);
 
     expect(request.headers['Content-Type']).toBe('application/json');
+
+    await waitFor(() => {
+      expect(refreshMock).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('displays errors returned by the API', async () => {
     fetchMock
       .mockResolvedValueOnce(
         createResponse({
-          csrfToken: 'test-csrf-token',
+          csrfToken,
         }),
       )
       .mockResolvedValueOnce(
@@ -280,8 +352,9 @@ describe('ReviewActions', () => {
         ),
       );
 
-    render(
+    renderWithQueryClient(
       <ReviewActions
+        trackId={trackId}
         reviewId={reviewId}
         score={4.5}
         body="Original review"

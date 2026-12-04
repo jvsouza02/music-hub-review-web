@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 
 import { createReviewSchema } from '@/features/reviews/schemas/review.schema';
 
-import { createUserReview } from '@/features/reviews/api/server';
+import {
+  createUserReview,
+  fetchReviewsByTrack,
+} from '@/features/reviews/api/server';
 
 import {
   createReviewErrorResponse,
@@ -10,10 +14,48 @@ import {
 } from '@/lib/auth/protected-route';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store',
 };
+
+const listReviewsQuerySchema = z.object({
+  trackId: z.string().uuid(),
+  limit: z.coerce.number().int().min(1).default(20),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export async function GET(request: Request) {
+  const searchParams = Object.fromEntries(
+    new URL(request.url).searchParams.entries(),
+  );
+
+  const parsedParams = listReviewsQuerySchema.safeParse(searchParams);
+
+  if (!parsedParams.success) {
+    return NextResponse.json(
+      { message: 'Os parâmetros da consulta são inválidos.' },
+      {
+        status: 400,
+        headers: NO_STORE_HEADERS,
+      },
+    );
+  }
+
+  try {
+    const reviews = await fetchReviewsByTrack(parsedParams.data.trackId, {
+      limit: parsedParams.data.limit,
+      offset: parsedParams.data.offset,
+    });
+
+    return NextResponse.json(reviews, {
+      headers: NO_STORE_HEADERS,
+    });
+  } catch (error) {
+    return createReviewErrorResponse(error);
+  }
+}
 
 export async function POST(request: Request) {
   const authorization = await requireAuthenticatedMutation(request);
@@ -27,7 +69,10 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ message: 'O corpo da solicitação é inválido.' }, { status: 400 });
+    return NextResponse.json(
+      { message: 'O corpo da solicitação é inválido.' },
+      { status: 400 },
+    );
   }
 
   const parsedInput = createReviewSchema.safeParse(body);

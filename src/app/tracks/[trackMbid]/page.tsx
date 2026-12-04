@@ -132,6 +132,7 @@ export default async function TrackDetailsPage({ params }: TrackPageProps) {
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
         <ReviewList
+          trackId={track.id ?? null}
           reviews={reviews}
           authors={authors}
           totalCount={reviewCount}
@@ -140,7 +141,11 @@ export default async function TrackDetailsPage({ params }: TrackPageProps) {
 
         <aside>
           <div className="lg:sticky lg:top-24">
-            <ReviewForm trackMbid={track.mbid} />
+            <ReviewForm
+              trackMbid={track.mbid}
+              trackId={track.id ?? null}
+              currentUserId={currentUser?.id ?? null}
+            />
           </div>
         </aside>
       </div>

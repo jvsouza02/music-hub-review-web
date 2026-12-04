@@ -12,12 +12,16 @@ import {
   type UpdateReviewInput,
 } from '@/features/reviews/schemas/review.schema';
 
+import { ReviewApiError } from '@/features/reviews/api/client';
+
 import {
-  getCsrfToken,
-  getResponseMessage,
-} from '@/features/reviews/api/client';
+  useDeleteReviewMutation,
+  useReviewMutationsPending,
+  useUpdateReviewMutation,
+} from '@/features/reviews/hooks/use-review-mutations';
 
 type ReviewActionsProps = {
+  trackId: string;
   reviewId: string;
   score: number;
   body: string | null;
@@ -29,6 +33,7 @@ type Feedback = {
 };
 
 export function ReviewActions({
+  trackId,
   reviewId,
   score,
   body,
@@ -38,6 +43,10 @@ export function ReviewActions({
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+
+  const updateMutation = useUpdateReviewMutation(trackId);
+  const deleteMutation = useDeleteReviewMutation(trackId);
+  const isMutationPending = useReviewMutationsPending(trackId);
 
   const {
     control,
@@ -84,37 +93,13 @@ export function ReviewActions({
     setFeedback(null);
 
     try {
-      const csrfToken = await getCsrfToken();
-
-      const response = await fetch(
-        `/api/reviews/${encodeURIComponent(reviewId)}`,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': csrfToken,
-          },
-          body: JSON.stringify({
-            new_score_value: values.new_score_value ?? score,
-            new_body: values.new_body?.trim() ?? '',
-          }),
-          cache: 'no-store',
-          credentials: 'same-origin',
+      await updateMutation.mutateAsync({
+        reviewId,
+        payload: {
+          new_score_value: values.new_score_value ?? score,
+          new_body: values.new_body?.trim() ?? '',
         },
-      );
-
-      if (!response.ok) {
-        const message = await getResponseMessage(response);
-
-        setFeedback({
-          type: 'error',
-          message:
-            message ??
-            `Não foi possível atualizar sua avaliação (HTTP ${response.status}).`,
-        });
-
-        return;
-      }
+      });
 
       setIsEditing(false);
 
@@ -128,9 +113,11 @@ export function ReviewActions({
       setFeedback({
         type: 'error',
         message:
-          error instanceof Error
+          error instanceof ReviewApiError
             ? error.message
-            : 'Ocorreu um erro ao atualizar sua avaliação.',
+            : error instanceof Error
+              ? error.message
+              : 'Ocorreu um erro ao atualizar sua avaliação.',
       });
     }
   }
@@ -148,42 +135,18 @@ export function ReviewActions({
     setIsDeleting(true);
 
     try {
-      const csrfToken = await getCsrfToken();
-
-      const response = await fetch(
-        `/api/reviews/${encodeURIComponent(reviewId)}`,
-        {
-          method: 'DELETE',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': csrfToken,
-          },
-          cache: 'no-store',
-          credentials: 'same-origin',
-        },
-      );
-
-      if (!response.ok) {
-        const message = await getResponseMessage(response);
-
-        setFeedback({
-          type: 'error',
-          message:
-            message ??
-            `Não foi possível excluir sua avaliação (HTTP ${response.status}).`,
-        });
-
-        return;
-      }
+      await deleteMutation.mutateAsync(reviewId);
 
       router.refresh();
     } catch (error) {
       setFeedback({
         type: 'error',
         message:
-          error instanceof Error
+          error instanceof ReviewApiError
             ? error.message
-            : 'Ocorreu um erro ao excluir sua avaliação.',
+            : error instanceof Error
+              ? error.message
+              : 'Ocorreu um erro ao excluir sua avaliação.',
       });
     } finally {
       setIsDeleting(false);
@@ -210,7 +173,7 @@ export function ReviewActions({
                 value={field.value ?? score}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isMutationPending}
                 error={
                   errors.new_score_value
                     ? 'Selecione uma nota entre 0 e 5, em intervalos de 0,5.'
@@ -284,7 +247,7 @@ export function ReviewActions({
           <button
             type="button"
             onClick={startEditing}
-            disabled={isDeleting}
+            disabled={isMutationPending}
             className="rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
           >
             Editar avaliação
@@ -293,7 +256,7 @@ export function ReviewActions({
           <button
             type="button"
             onClick={handleDelete}
-            disabled={isDeleting}
+            disabled={isDeleting || isMutationPending}
             className="rounded-lg border border-destructive/40 px-4 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isDeleting

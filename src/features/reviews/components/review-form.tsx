@@ -6,10 +6,12 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { ReviewScoreInput } from '@/features/reviews/components/review-score-input';
+import { ReviewApiError } from '@/features/reviews/api/client';
+
 import {
-  getCsrfToken,
-  getResponseMessage,
-} from '@/features/reviews/api/client';
+  useCreateReviewMutation,
+  useReviewMutationsPending,
+} from '@/features/reviews/hooks/use-review-mutations';
 
 import {
   createReviewSchema,
@@ -18,6 +20,8 @@ import {
 
 type ReviewFormProps = {
   trackMbid: string;
+  trackId: string | null;
+  currentUserId: string | null;
 };
 
 type Feedback = {
@@ -26,11 +30,15 @@ type Feedback = {
   showLoginLink?: boolean;
 };
 
-export function ReviewForm({ trackMbid }: ReviewFormProps) {
-  return <ReviewFormFields key={trackMbid} trackMbid={trackMbid} />;
+export function ReviewForm(props: ReviewFormProps) {
+  return <ReviewFormFields key={props.trackMbid} {...props} />;
 }
 
-function ReviewFormFields({ trackMbid }: ReviewFormProps) {
+function ReviewFormFields({
+  trackMbid,
+  trackId,
+  currentUserId,
+}: ReviewFormProps) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   const router = useRouter();
@@ -56,62 +64,18 @@ function ReviewFormFields({ trackMbid }: ReviewFormProps) {
       name: 'body',
     }) ?? '';
 
+  const createMutation = useCreateReviewMutation(trackId, currentUserId);
+  const isMutationPending = useReviewMutationsPending(trackId);
+
   async function onSubmit(values: CreateReviewInput) {
     setFeedback(null);
 
     try {
-      const csrfToken = await getCsrfToken();
-
-      const response = await fetch('/api/reviews', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': csrfToken,
-        },
-        body: JSON.stringify({
-          track_mbid: values.track_mbid,
-          score: values.score,
-          body: values.body?.trim() || null,
-        }),
-        cache: 'no-store',
+      await createMutation.mutateAsync({
+        track_mbid: values.track_mbid,
+        score: values.score,
+        body: values.body?.trim() || null,
       });
-
-      if (!response.ok) {
-        const serverMessage = await getResponseMessage(response);
-
-        if (response.status === 401) {
-          setFeedback({
-            type: 'error',
-            message: 'Você precisa entrar na sua conta para publicar uma avaliação.',
-            showLoginLink: true,
-          });
-          return;
-        }
-
-        if (response.status === 422) {
-          setFeedback({
-            type: 'error',
-            message: 'Os dados da avaliação são inválidos. Verifique a nota e tente novamente.',
-          });
-          return;
-        }
-
-        if (response.status === 429) {
-          setFeedback({
-            type: 'error',
-            message: 'Muitas tentativas em sequência. Aguarde um pouco antes de tentar novamente.',
-          });
-          return;
-        }
-
-        setFeedback({
-          type: 'error',
-          message:
-            serverMessage ?? `Não foi possível publicar sua avaliação (HTTP ${response.status}).`,
-        });
-
-        return;
-      }
 
       setFeedback({
         type: 'success',
@@ -126,10 +90,40 @@ function ReviewFormFields({ trackMbid }: ReviewFormProps) {
 
       router.refresh();
     } catch (error) {
+      if (error instanceof ReviewApiError && error.status === 401) {
+        setFeedback({
+          type: 'error',
+          message:
+            'Você precisa entrar na sua conta para publicar uma avaliação.',
+          showLoginLink: true,
+        });
+        return;
+      }
+
+      if (error instanceof ReviewApiError && error.status === 422) {
+        setFeedback({
+          type: 'error',
+          message:
+            'Os dados da avaliação são inválidos. Verifique a nota e tente novamente.',
+        });
+        return;
+      }
+
+      if (error instanceof ReviewApiError && error.status === 429) {
+        setFeedback({
+          type: 'error',
+          message:
+            'Muitas tentativas em sequência. Aguarde um pouco antes de tentar novamente.',
+        });
+        return;
+      }
+
       setFeedback({
         type: 'error',
         message:
-          error instanceof Error ? error.message : 'Ocorreu um erro ao publicar sua avaliação.',
+          error instanceof Error
+            ? error.message
+            : 'Ocorreu um erro ao publicar sua avaliação.',
       });
     }
   }
@@ -163,7 +157,7 @@ function ReviewFormFields({ trackMbid }: ReviewFormProps) {
                 value={field.value}
                 onChange={(score) => field.onChange(score)}
                 onBlur={field.onBlur}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isMutationPending}
                 error={
                   errors.score
                     ? 'Selecione uma nota entre 0 e 5, em intervalos de 0,5.'
@@ -211,7 +205,9 @@ function ReviewFormFields({ trackMbid }: ReviewFormProps) {
           disabled={isSubmitting}
           className="inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isSubmitting ? 'Publicando...' : 'Publicar avaliação'}
+          {isSubmitting || isMutationPending
+            ? 'Publicando...'
+            : 'Publicar avaliação'}
         </button>
 
         {feedback && (

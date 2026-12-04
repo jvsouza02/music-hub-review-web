@@ -6,6 +6,30 @@ import type { ReviewResponse } from '@/lib/api/generated/types.gen';
 
 import { ReviewList } from './review-list';
 
+import {
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+
+import type { ReactElement } from 'react';
+
+function renderWithQueryClient(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+        staleTime: Infinity,
+      },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      {ui}
+    </QueryClientProvider>,
+  );
+}
+
 const { refreshMock } = vi.hoisted(() => ({
   refreshMock: vi.fn(),
 }));
@@ -31,8 +55,9 @@ const review: ReviewResponse = {
 
 describe('ReviewList', () => {
   it('renders edit and delete actions for the review owner', () => {
-    render(
+    renderWithQueryClient(
       <ReviewList
+        trackId="2d21e8a4-3a61-4e44-9f1c-8b6a7f3d2c10"
         reviews={[review]}
         authors={{ [ownerId]: 'João' }}
         totalCount={1}
@@ -54,8 +79,9 @@ describe('ReviewList', () => {
   });
 
   it('does not render actions for another user', () => {
-    render(
+    renderWithQueryClient(
       <ReviewList
+        trackId="2d21e8a4-3a61-4e44-9f1c-8b6a7f3d2c10"
         reviews={[review]}
         authors={{ [ownerId]: 'João' }}
         totalCount={1}
@@ -77,8 +103,9 @@ describe('ReviewList', () => {
   });
 
   it('does not render actions for unauthenticated users', () => {
-    render(
+    renderWithQueryClient(
       <ReviewList
+        trackId="2d21e8a4-3a61-4e44-9f1c-8b6a7f3d2c10"
         reviews={[review]}
         authors={{ [ownerId]: 'João' }}
         totalCount={1}
