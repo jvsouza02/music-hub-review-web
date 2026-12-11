@@ -51,6 +51,82 @@ export type AlbumDetailsResponse = {
 };
 
 /**
+ * AlbumDiscographyItem
+ */
+export type AlbumDiscographyItem = {
+  /**
+   * Release Group Mbid
+   */
+  release_group_mbid: string;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * First Release Date
+   */
+  first_release_date?: string | null;
+  /**
+   * Primary Type
+   */
+  primary_type: string;
+  /**
+   * Secondary Types
+   */
+  secondary_types?: Array<string>;
+};
+
+/**
+ * AlbumReleaseGroupDetailsResponse
+ */
+export type AlbumReleaseGroupDetailsResponse = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Mbid
+   */
+  mbid: string;
+  /**
+   * Artist Id
+   */
+  artist_id: string;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Release Date
+   */
+  release_date?: string | null;
+  /**
+   * Total Tracks
+   */
+  total_tracks: number;
+  /**
+   * Average Score
+   */
+  average_score?: number | null;
+  /**
+   * Review Count
+   */
+  review_count: number;
+  /**
+   * Artist Mbid
+   */
+  artist_mbid: string;
+  /**
+   * Artist Name
+   */
+  artist_name: string;
+  /**
+   * Release Group Mbid
+   */
+  release_group_mbid: string;
+};
+
+/**
  * AlbumResponse
  */
 export type AlbumResponse = {
@@ -992,6 +1068,52 @@ export type ListReviewsByTrackResponses = {
 export type ListReviewsByTrackResponse =
   ListReviewsByTrackResponses[keyof ListReviewsByTrackResponses];
 
+export type ListReviewsByAlbumData = {
+  body?: never;
+  path: {
+    /**
+     * Album Id
+     */
+    album_id: string;
+  };
+  query?: {
+    /**
+     * Limit
+     *
+     * Quantidade de itens
+     */
+    limit?: number;
+    /**
+     * Offset
+     *
+     * Pular X itens
+     */
+    offset?: number;
+  };
+  url: '/api/v1/reviews/album/{album_id}';
+};
+
+export type ListReviewsByAlbumErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListReviewsByAlbumError = ListReviewsByAlbumErrors[keyof ListReviewsByAlbumErrors];
+
+export type ListReviewsByAlbumResponses = {
+  /**
+   * Response Listreviewsbyalbum
+   *
+   * Successful Response
+   */
+  200: Array<ReviewResponse>;
+};
+
+export type ListReviewsByAlbumResponse =
+  ListReviewsByAlbumResponses[keyof ListReviewsByAlbumResponses];
+
 export type SearchArtistsData = {
   body?: never;
   path?: never;
@@ -1083,6 +1205,53 @@ export type GetArtistByMbidResponses = {
 };
 
 export type GetArtistByMbidResponse = GetArtistByMbidResponses[keyof GetArtistByMbidResponses];
+
+export type ListArtistDiscographyData = {
+  body?: never;
+  path: {
+    /**
+     * Artist Id
+     */
+    artist_id: string;
+  };
+  query?: {
+    /**
+     * Limit
+     *
+     * Quantidade de itens
+     */
+    limit?: number;
+    /**
+     * Offset
+     *
+     * Pular X itens
+     */
+    offset?: number;
+  };
+  url: '/api/v1/artists/{artist_id}/discography';
+};
+
+export type ListArtistDiscographyErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListArtistDiscographyError =
+  ListArtistDiscographyErrors[keyof ListArtistDiscographyErrors];
+
+export type ListArtistDiscographyResponses = {
+  /**
+   * Response Listartistdiscography
+   *
+   * Successful Response
+   */
+  200: Array<AlbumDiscographyItem>;
+};
+
+export type ListArtistDiscographyResponse =
+  ListArtistDiscographyResponses[keyof ListArtistDiscographyResponses];
 
 export type ListArtistAlbumsData = {
   body?: never;
@@ -1247,6 +1416,38 @@ export type GetAlbumByMbidResponses = {
 };
 
 export type GetAlbumByMbidResponse = GetAlbumByMbidResponses[keyof GetAlbumByMbidResponses];
+
+export type GetAlbumByReleaseGroupData = {
+  body?: never;
+  path: {
+    /**
+     * Release Group Mbid
+     */
+    release_group_mbid: string;
+  };
+  query?: never;
+  url: '/api/v1/albums/release-group/{release_group_mbid}';
+};
+
+export type GetAlbumByReleaseGroupErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetAlbumByReleaseGroupError =
+  GetAlbumByReleaseGroupErrors[keyof GetAlbumByReleaseGroupErrors];
+
+export type GetAlbumByReleaseGroupResponses = {
+  /**
+   * Successful Response
+   */
+  200: AlbumReleaseGroupDetailsResponse;
+};
+
+export type GetAlbumByReleaseGroupResponse =
+  GetAlbumByReleaseGroupResponses[keyof GetAlbumByReleaseGroupResponses];
 
 export type ListAlbumsData = {
   body?: never;

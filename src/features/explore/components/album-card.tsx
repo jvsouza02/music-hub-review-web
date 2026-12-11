@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Disc3 } from 'lucide-react';
 
 import type { AlbumResponse } from '@/lib/api/generated/types.gen';
@@ -5,17 +6,21 @@ import type { AlbumResponse } from '@/lib/api/generated/types.gen';
 import { AlbumCover } from '@/components/media/album-cover';
 import { RatingSummary } from '@/features/explore/components/rating-summary';
 
-import { getReleaseCoverUrl } from '@/lib/media/cover-art';
+import { getReleaseGroupCoverUrl } from '@/lib/media/cover-art';
 
 type AlbumCardProps = {
   album: AlbumResponse;
 };
 
 export function AlbumCard({ album }: AlbumCardProps) {
-  const coverUrl = getReleaseCoverUrl(album.mbid);
+  const coverUrl = getReleaseGroupCoverUrl(album.mbid);
 
   return (
-    <article className="group min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-3 shadow-card transition-all hover:-translate-y-1 hover:shadow-card-hover">
+    <Link
+      href={`/albums/release-group/${album.mbid}`}
+      aria-label={`Ver detalhes do álbum ${album.title}`}
+      className="group block min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-3 shadow-card transition-all hover:-translate-y-1 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+    >
       <AlbumCover
         src={coverUrl}
         alt={`Capa do álbum ${album.title}`}
@@ -44,6 +49,6 @@ export function AlbumCard({ album }: AlbumCardProps) {
           <RatingSummary averageScore={album.average_score} reviewCount={album.review_count} />
         </div>
       </div>
-    </article>
+    </Link>
   );
 }

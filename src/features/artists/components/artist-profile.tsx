@@ -3,28 +3,40 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { AlbumCover } from '@/components/media/album-cover';
-import { ArtistImage } from '@/components/media/artist-image';
+import { ArtistProfileImage } from '@/features/artists/components/artist-profile-image';
 
-import { fetchArtistByMbid, fetchArtistAlbums } from '@/features/artists/api/server';
-
-import { RatingSummary } from '@/features/explore/components/rating-summary';
+import {
+  fetchArtistByMbid,
+  fetchArtistDiscography,
+} from '@/features/artists/api/server';
 
 import { getHttpStatus } from '@/lib/api/api-error';
-import { getReleaseCoverUrl } from '@/lib/media/cover-art';
-import { resolveArtistImages } from '@/lib/media/artist-images.server';
+import { getReleaseGroupCoverUrl } from '@/lib/media/cover-art';
 
 type ArtistProfileProps = {
   artistMbid: string;
 };
 
-type ArtistImageProps = {
-  artistMbid: string;
-  artistName: string;
-};
-
-type ArtistAlbumsProps = {
+type ArtistDiscographyProps = {
   artistId: string;
 };
+
+const SECONDARY_TYPE_LABELS: Record<string, string> = {
+  Live: 'Ao vivo',
+  Compilation: 'Compilação',
+  Soundtrack: 'Trilha sonora',
+  Remix: 'Remix',
+  'DJ-mix': 'DJ mix',
+  'Mixtape/Street': 'Mixtape',
+  Spokenword: 'Spoken word',
+  Interview: 'Entrevista',
+  Audiobook: 'Audiolivro',
+  'Audio drama': 'Drama em áudio',
+};
+
+function formatSecondaryType(type: string): string {
+  return SECONDARY_TYPE_LABELS[type] ?? type;
+}
 
 export function ArtistProfileSkeleton() {
   return (
@@ -113,13 +125,6 @@ export async function ArtistProfile({ artistMbid }: ArtistProfileProps) {
                 País: {artist.country}
               </p>
             )}
-
-            <div className="mt-4">
-              <RatingSummary
-                averageScore={artist.average_score}
-                reviewCount={artist.review_count}
-              />
-            </div>
           </div>
         </div>
       </section>
@@ -134,36 +139,22 @@ export async function ArtistProfile({ artistMbid }: ArtistProfileProps) {
           </h2>
 
           <p className="mt-1 text-sm text-muted-foreground">
-            Álbuns associados a este artista.
+            Álbuns catalogados no MusicBrainz, organizados por lançamento.
           </p>
         </div>
 
         <Suspense fallback={<ArtistAlbumsSkeleton />}>
-          <ArtistAlbums artistId={artist.id} />
+          <ArtistDiscography artistId={artist.id} />
         </Suspense>
       </section>
     </div>
   );
 }
 
-async function ArtistProfileImage({
-  artistMbid,
-  artistName,
-}: ArtistImageProps) {
-  const normalizedMbid = artistMbid.toLowerCase();
-
-  const images = await resolveArtistImages([normalizedMbid]);
-
-  return (
-    <ArtistImage
-      name={artistName}
-      image={images[normalizedMbid] ?? null}
-    />
-  );
-}
-
-async function ArtistAlbums({ artistId }: ArtistAlbumsProps) {
-  const albums = await fetchArtistAlbums(artistId);
+async function ArtistDiscography({
+  artistId,
+}: ArtistDiscographyProps) {
+  const albums = await fetchArtistDiscography(artistId);
 
   if (albums.length === 0) {
     return (
@@ -171,7 +162,7 @@ async function ArtistAlbums({ artistId }: ArtistAlbumsProps) {
         <p className="font-medium">Nenhum álbum encontrado</p>
 
         <p className="mt-2 text-sm text-muted-foreground">
-          Ainda não há álbuns cadastrados para este artista.
+          Não encontramos álbuns catalogados para este artista.
         </p>
       </div>
     );
@@ -179,44 +170,58 @@ async function ArtistAlbums({ artistId }: ArtistAlbumsProps) {
 
   return (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-      {albums.map((album) => (
-        <article key={album.id} className="group min-w-0">
-          <Link
-            href={`/albums/${album.mbid}`}
-            aria-label={`Ver detalhes do álbum ${album.title}`}
-            className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+      {albums.map((album) => {
+        const secondaryTypes = album.secondary_types ?? [];
+
+        return (
+          <article
+            key={album.release_group_mbid}
+            className="group min-w-0"
           >
-            <AlbumCover
-              src={getReleaseCoverUrl(album.mbid)}
-              alt={`Capa do álbum ${album.title}`}
-              sizes="(max-width: 640px) 44vw, (max-width: 1024px) 28vw, 220px"
-              className="transition-shadow group-hover:shadow-lg"
-            />
+            <Link
+              href={`/albums/release-group/${album.release_group_mbid}`}
+              aria-label={`Ver detalhes do álbum ${album.title}`}
+              className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            >
+              <AlbumCover
+                src={getReleaseGroupCoverUrl(album.release_group_mbid)}
+                alt={`Capa do álbum ${album.title}`}
+                sizes="(max-width: 640px) 44vw, (max-width: 1024px) 28vw, 220px"
+                className="transition-shadow group-hover:shadow-lg"
+              />
 
-            <h3 className="mt-3 line-clamp-2 font-semibold transition-colors group-hover:text-primary">
-              {album.title}
-            </h3>
-          </Link>
+              <h3 className="mt-3 line-clamp-2 font-semibold transition-colors group-hover:text-primary">
+                {album.title}
+              </h3>
+            </Link>
 
-          <div className="mt-2 space-y-2">
-            {album.release_date && (
-              <p className="text-xs text-muted-foreground">
-                Lançamento: {album.release_date}
-              </p>
-            )}
+            <div className="mt-2 space-y-2">
+              {album.first_release_date && (
+                <p className="text-xs text-muted-foreground">
+                  Primeiro lançamento: {album.first_release_date}
+                </p>
+              )}
 
-            <p className="text-xs text-muted-foreground">
-              {album.total_tracks}{' '}
-              {album.total_tracks === 1 ? 'faixa' : 'faixas'}
-            </p>
-
-            <RatingSummary
-              averageScore={album.average_score}
-              reviewCount={album.review_count}
-            />
-          </div>
-        </article>
-      ))}
+              <div className="flex flex-wrap gap-1.5">
+                {secondaryTypes.length === 0 ? (
+                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+                    Álbum
+                  </span>
+                ) : (
+                  secondaryTypes.map((type) => (
+                    <span
+                      key={type}
+                      className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"
+                    >
+                      {formatSecondaryType(type)}
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+          </article>
+        );
+      })}
     </div>
   );
 }

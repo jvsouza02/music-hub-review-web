@@ -4,6 +4,7 @@ import {
   getArtistById,
   getArtistByMbid,
   listArtistAlbums,
+  listArtistDiscography,
   listArtists,
   searchArtists,
 } from '@/lib/api/generated/sdk.gen';
@@ -51,7 +52,27 @@ export async function fetchArtistAlbums(artistId: string) {
   return unwrapApiResult(result);
 }
 
-export async function searchArtistsByTerm(query: string, signal?: AbortSignal) {
+export async function fetchArtistDiscography(
+  artistId: string,
+  params: PaginationParams = {},
+) {
+  const result = await listArtistDiscography({
+    path: {
+      artist_id: artistId,
+    },
+    query: normalizePagination({
+      limit: 100,
+      ...params,
+    }),
+  });
+
+  return unwrapApiResult(result);
+}
+
+export async function searchArtistsByTerm(
+  query: string,
+  signal?: AbortSignal,
+) {
   const result = await searchArtists({
     query: {
       query,

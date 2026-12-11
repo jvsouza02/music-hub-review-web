@@ -16,8 +16,10 @@ import { ErrorState } from '@/components/feedback/error-state';
 
 import { AlbumCover } from '@/components/media/album-cover';
 import { ArtistImage } from '@/components/media/artist-image';
+import type { ArtistImageInfo } from '@/lib/media/artist-images.schema';
+import { useArtistImages } from '@/features/artists/hooks/use-artist-images';
 
-import { getReleaseCoverUrl } from '@/lib/media/cover-art';
+import { getReleaseGroupCoverUrl } from '@/lib/media/cover-art';
 
 import { useDebouncedValue } from '@/features/tracks/hooks/use-debounced-value';
 
@@ -163,37 +165,45 @@ function SearchResultSection<T>({
   );
 }
 
-function ArtistResultCard({ artist }: { artist: ArtistSearchItem }) {
+function ArtistResultCard({
+  artist,
+  image,
+}: {
+  artist: ArtistSearchItem;
+  image: ArtistImageInfo | null;
+}) {
   const subtitle = [artist.disambiguation, artist.country]
     .filter(Boolean)
     .join(' · ') || 'Artista';
 
   return (
-    <Link
-      href={`/artists/${artist.mbid}`}
-      aria-label={`Ver detalhes de ${artist.name}`}
-      className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-    >
-      <ArtistImage name={artist.name} image={null} />
+    <article className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/50">
+      <ArtistImage name={artist.name} image={image} />
 
-      <div className="min-w-0 flex-1">
-        <h4 className="truncate text-sm font-semibold">{artist.name}</h4>
+      <Link
+        href={`/artists/${artist.mbid}`}
+        aria-label={`Ver detalhes de ${artist.name}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+      >
+        <div className="min-w-0 flex-1">
+          <h4 className="truncate text-sm font-semibold">{artist.name}</h4>
 
-        <p className="mt-1 truncate text-xs text-muted-foreground">
-          {subtitle}
-        </p>
-      </div>
+          <p className="mt-1 truncate text-xs text-muted-foreground">
+            {subtitle}
+          </p>
+        </div>
 
-      <div className="shrink-0 text-right">
-        <p className="text-xs font-semibold">
-          {formatRating(artist.average_score, artist.review_count)}
-        </p>
+        <div className="shrink-0 text-right">
+          <p className="text-xs font-semibold">
+            {formatRating(artist.average_score, artist.review_count)}
+          </p>
 
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          {formatReviewCount(artist.review_count)}
-        </p>
-      </div>
-    </Link>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {formatReviewCount(artist.review_count)}
+          </p>
+        </div>
+      </Link>
+    </article>
   );
 }
 
@@ -210,13 +220,13 @@ function AlbumResultCard({ album }: { album: AlbumSearchItem }) {
 
   return (
     <Link
-      href={`/albums/${album.mbid}`}
+      href={`/albums/release-group/${album.mbid}`}
       aria-label={`Ver detalhes do álbum ${album.title}`}
       className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
     >
       <div className="size-12 shrink-0">
         <AlbumCover
-          src={getReleaseCoverUrl(album.mbid)}
+          src={getReleaseGroupCoverUrl(album.mbid)}
           alt={`Capa do álbum ${album.title}`}
           className="rounded-xl"
           sizes="48px"
@@ -253,7 +263,7 @@ function TrackResultCard({ track }: { track: TrackSearchItem }) {
     >
       <div className="size-12 shrink-0">
         <AlbumCover
-          src={getReleaseCoverUrl(track.album_mbid)}
+          src={getReleaseGroupCoverUrl(track.album_mbid)}
           alt={`Capa do álbum de ${track.title}`}
           className="rounded-xl"
           sizes="48px"
@@ -328,6 +338,8 @@ export function CatalogSearch() {
     enabled: canSearch,
     staleTime: 30_000,
   });
+
+  const artistImages = useArtistImages(artistQuery.data?.map((artist) => artist.mbid) ?? []);
 
   const trackQuery = useQuery({
     queryKey: queryKeys.tracks.search(query),
@@ -455,7 +467,12 @@ export function CatalogSearch() {
               query={artistQuery}
               isDebouncing={isDebouncing}
               getKey={(artist) => artist.mbid}
-              renderItem={(artist) => <ArtistResultCard artist={artist} />}
+              renderItem={(artist) => (
+                <ArtistResultCard
+                  artist={artist}
+                  image={artistImages[artist.mbid.toLowerCase()] ?? null}
+                />
+              )}
             />
 
             <SearchResultSection

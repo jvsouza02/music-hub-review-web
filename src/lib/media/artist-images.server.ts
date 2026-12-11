@@ -2,9 +2,18 @@ import 'server-only';
 
 import { z } from 'zod';
 
-import { getRedisClient } from '@/lib/auth/redis';
+import type { getRedisClient } from '@/lib/auth/redis';
+import {
+  cachedArtistImageSchema,
+  artistImageSchema,
+  type ArtistImageInfo,
+} from '@/lib/media/artist-images.schema';
+import {
+  isAllowedCommonsPage,
+  isAllowedCommonsThumbnail,
+} from '@/lib/media/commons-image-url';
 
-const CACHE_PREFIX = 'music-hub:media:artist-image:v1:';
+const CACHE_PREFIX = 'music-hub:media:artist-image:v2:';
 
 const POSITIVE_CACHE_TTL = 7 * 24 * 60 * 60;
 const NEGATIVE_CACHE_TTL = 12 * 60 * 60;
@@ -16,20 +25,6 @@ const COMMONS_API_ENDPOINT = 'https://commons.wikimedia.org/w/api.php';
 
 const MBID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const artistImageSchema = z.object({
-  url: z.string().url(),
-  sourceUrl: z.string().url(),
-  creator: z.string().nullable(),
-  credit: z.string().nullable(),
-  licenseName: z.string().nullable(),
-  licenseUrl: z.string().url().nullable(),
-  attributionRequired: z.boolean(),
-});
-
-const cachedImageSchema = z.object({
-  image: artistImageSchema.nullable(),
-});
 
 const wikidataResponseSchema = z.object({
   results: z.object({
@@ -86,8 +81,6 @@ const commonsResponseSchema = z
   })
   .passthrough();
 
-export type ArtistImageInfo = z.infer<typeof artistImageSchema>;
-
 type RedisClient = Awaited<ReturnType<typeof getRedisClient>>;
 
 type ArtistImageMap = Record<string, ArtistImageInfo | null>;
@@ -136,34 +129,6 @@ function extractCommonsFileTitle(value: string): string | null {
     return title || null;
   } catch {
     return null;
-  }
-}
-
-function isAllowedCommonsThumbnail(value: string): boolean {
-  try {
-    const url = new URL(value);
-
-    return (
-      url.protocol === 'https:' &&
-      url.hostname === 'upload.wikimedia.org' &&
-      url.pathname.startsWith('/wikipedia/commons/thumb/')
-    );
-  } catch {
-    return false;
-  }
-}
-
-function isAllowedCommonsPage(value: string): boolean {
-  try {
-    const url = new URL(value);
-
-    return (
-      url.protocol === 'https:' &&
-      url.hostname === 'commons.wikimedia.org' &&
-      url.pathname.startsWith('/wiki/File:')
-    );
-  } catch {
-    return false;
   }
 }
 
@@ -222,7 +187,7 @@ function cleanMetadataText(value?: string): string | null {
 
 function parseCacheEntry(value: string): ArtistImageInfo | null | undefined {
   try {
-    const parsed = cachedImageSchema.safeParse(JSON.parse(value));
+    const parsed = cachedArtistImageSchema.safeParse(JSON.parse(value));
 
     if (!parsed.success) {
       return undefined;
@@ -262,6 +227,7 @@ async function storeCacheEntries(
 async function fetchWikidataImageTitles(
   mbids: string[],
   userAgent: string,
+  signal?: AbortSignal,
 ): Promise<Map<string, string>> {
   const values = mbids.map((mbid) => `"${mbid}"`).join(' ');
 
@@ -285,7 +251,9 @@ async function fetchWikidataImageTitles(
     },
     body: new URLSearchParams({ query }).toString(),
     cache: 'no-store',
-    signal: AbortSignal.timeout(15_000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+      : AbortSignal.timeout(15_000),
   });
 
   if (!response.ok) {
@@ -317,6 +285,7 @@ async function fetchWikidataImageTitles(
 async function fetchCommonsImages(
   fileTitles: string[],
   userAgent: string,
+  signal?: AbortSignal,
 ): Promise<Map<string, ArtistImageInfo>> {
   const params = new URLSearchParams({
     action: 'query',
@@ -334,7 +303,9 @@ async function fetchCommonsImages(
       'User-Agent': userAgent,
     },
     cache: 'no-store',
-    signal: AbortSignal.timeout(15_000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+      : AbortSignal.timeout(15_000),
   });
 
   if (!response.ok) {
@@ -390,8 +361,9 @@ async function resolveArtistImageBatch(
   userAgent: string,
   redis: RedisClient | null,
   result: ArtistImageMap,
+  signal?: AbortSignal,
 ): Promise<void> {
-  const imageTitles = await fetchWikidataImageTitles(mbids, userAgent);
+  const imageTitles = await fetchWikidataImageTitles(mbids, userAgent, signal);
 
   const cacheEntries = new Map<string, ArtistImageInfo | null>();
 
@@ -412,7 +384,7 @@ async function resolveArtistImageBatch(
 
   const uniqueTitles = Array.from(new Set(imageTitles.values()));
 
-  const commonsImages = await fetchCommonsImages(uniqueTitles, userAgent);
+  const commonsImages = await fetchCommonsImages(uniqueTitles, userAgent, signal);
 
   const resolvedEntries = new Map<string, ArtistImageInfo | null>();
 
@@ -434,6 +406,7 @@ async function resolveArtistImageBatch(
 
 export async function resolveArtistImages(
   artistMbids: string[],
+  signal?: AbortSignal,
 ): Promise<ArtistImageMap> {
   const mbids = Array.from(
     new Set(
@@ -455,6 +428,7 @@ export async function resolveArtistImages(
   let missingMbids: string[] = [];
 
   try {
+    const { getRedisClient } = await import('@/lib/auth/redis');
     redis = await getRedisClient();
 
     const cachedValues = await redis.mGet(
@@ -509,8 +483,12 @@ export async function resolveArtistImages(
     );
 
     try {
-      await resolveArtistImageBatch(batch, userAgent, redis, result);
+      await resolveArtistImageBatch(batch, userAgent, redis, result, signal);
     } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {
+        throw error;
+      }
+
       console.error('[ArtistImageResolver] Image lookup failed.', error);
     }
   }

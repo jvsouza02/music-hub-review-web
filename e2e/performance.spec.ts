@@ -198,9 +198,10 @@ async function measurePage(
     layoutShiftCount: state.layoutShifts.length,
   };
 
-  console.log(
-    `\n[PERFORMANCE] ${JSON.stringify(metrics, null, 2)}`,
-  );
+  await test.info().attach('performance-metrics', {
+    body: JSON.stringify(metrics, null, 2),
+    contentType: 'application/json',
+  });
 
   expect(metrics.lcpMs).toBeGreaterThan(0);
   expect(metrics.cls).toBeGreaterThanOrEqual(0);
@@ -296,14 +297,9 @@ test.describe('Production performance', () => {
       observationThresholdMs: 16,
     };
 
-    console.log(
-      `\n[INTERACTION] ${JSON.stringify(result, null, 2)}`,
-    );
-
-    if (result.longestInteractionMs === null) {
-      console.log(
-        '[INTERACTION] Nenhuma interação ultrapassou o limite de observação de 16 ms.',
-      );
-    }
+    await test.info().attach('interaction-metrics', {
+      body: JSON.stringify(result, null, 2),
+      contentType: 'application/json',
+    });
   });
 });

@@ -28,6 +28,9 @@ import type {
   GetAlbumByMbidData,
   GetAlbumByMbidErrors,
   GetAlbumByMbidResponses,
+  GetAlbumByReleaseGroupData,
+  GetAlbumByReleaseGroupErrors,
+  GetAlbumByReleaseGroupResponses,
   GetArtistByIdData,
   GetArtistByIdErrors,
   GetArtistByIdResponses,
@@ -59,9 +62,15 @@ import type {
   ListArtistAlbumsData,
   ListArtistAlbumsErrors,
   ListArtistAlbumsResponses,
+  ListArtistDiscographyData,
+  ListArtistDiscographyErrors,
+  ListArtistDiscographyResponses,
   ListArtistsData,
   ListArtistsErrors,
   ListArtistsResponses,
+  ListReviewsByAlbumData,
+  ListReviewsByAlbumErrors,
+  ListReviewsByAlbumResponses,
   ListReviewsByTrackData,
   ListReviewsByTrackErrors,
   ListReviewsByTrackResponses,
@@ -309,6 +318,18 @@ export const listReviewsByTrack = <ThrowOnError extends boolean = false>(
   >({ url: '/api/v1/reviews/track/{track_id}', ...options });
 
 /**
+ * Get Review By Album
+ */
+export const listReviewsByAlbum = <ThrowOnError extends boolean = false>(
+  options: Options<ListReviewsByAlbumData, ThrowOnError>,
+): RequestResult<ListReviewsByAlbumResponses, ListReviewsByAlbumErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ListReviewsByAlbumResponses,
+    ListReviewsByAlbumErrors,
+    ThrowOnError
+  >({ url: '/api/v1/reviews/album/{album_id}', ...options });
+
+/**
  * Search Artists
  */
 export const searchArtists = <ThrowOnError extends boolean = false>(
@@ -340,6 +361,18 @@ export const getArtistByMbid = <ThrowOnError extends boolean = false>(
     url: '/api/v1/artists/mbid/{artist_mbid}',
     ...options,
   });
+
+/**
+ * Get Artist Discography
+ */
+export const listArtistDiscography = <ThrowOnError extends boolean = false>(
+  options: Options<ListArtistDiscographyData, ThrowOnError>,
+): RequestResult<ListArtistDiscographyResponses, ListArtistDiscographyErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ListArtistDiscographyResponses,
+    ListArtistDiscographyErrors,
+    ThrowOnError
+  >({ url: '/api/v1/artists/{artist_id}/discography', ...options });
 
 /**
  * Get Artist Albums
@@ -395,6 +428,18 @@ export const getAlbumByMbid = <ThrowOnError extends boolean = false>(
     url: '/api/v1/albums/mbid/{album_mbid}',
     ...options,
   });
+
+/**
+ * Get Album By Release Group
+ */
+export const getAlbumByReleaseGroup = <ThrowOnError extends boolean = false>(
+  options: Options<GetAlbumByReleaseGroupData, ThrowOnError>,
+): RequestResult<GetAlbumByReleaseGroupResponses, GetAlbumByReleaseGroupErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetAlbumByReleaseGroupResponses,
+    GetAlbumByReleaseGroupErrors,
+    ThrowOnError
+  >({ url: '/api/v1/albums/release-group/{release_group_mbid}', ...options });
 
 /**
  * Get All Albums

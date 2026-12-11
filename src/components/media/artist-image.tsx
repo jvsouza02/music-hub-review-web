@@ -3,52 +3,33 @@
 import { useState } from 'react';
 import Image from 'next/image';
 
-import type { ArtistImageInfo } from '@/lib/media/artist-images.server';
+import type { ArtistImageInfo } from '@/lib/media/artist-images.schema';
+import {
+  isAllowedCommonsPage,
+  isAllowedCommonsThumbnail,
+} from '@/lib/media/commons-image-url';
 
 type ArtistImageProps = {
   name: string;
   image: ArtistImageInfo | null;
 };
 
-function isAllowedImageUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-
-    return (
-      url.protocol === 'https:' &&
-      url.hostname === 'upload.wikimedia.org' &&
-      url.pathname.startsWith('/wikipedia/commons/thumb/')
-    );
-  } catch {
-    return false;
-  }
-}
-
-function isAllowedSourceUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-
-    return (
-      url.protocol === 'https:' &&
-      url.hostname === 'commons.wikimedia.org' &&
-      url.pathname.startsWith('/wiki/File:')
-    );
-  } catch {
-    return false;
-  }
-}
-
 export function ArtistImage({ name, image }: ArtistImageProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  const src = image?.url && isAllowedImageUrl(image.url) ? image.url : null;
+  const src = image?.url && isAllowedCommonsThumbnail(image.url) ? image.url : null;
 
   const showFallback = !src || failedSrc === src;
 
   const initials = name.trim().charAt(0).toUpperCase() || '?';
 
   const attribution = image
-    ? [image.creator, image.credit, image.licenseName]
+    ? [
+        image.attributionRequired ? 'Atribuição obrigatória' : null,
+        image.creator,
+        image.credit,
+        image.licenseName,
+      ]
         .filter(Boolean)
         .join(' · ')
     : '';
@@ -61,6 +42,7 @@ export function ArtistImage({ name, image }: ArtistImageProps) {
       sizes="56px"
       loading="lazy"
       className="object-cover"
+      title={attribution || undefined}
       onError={() => setFailedSrc(src)}
     />
   ) : null;
@@ -75,12 +57,12 @@ export function ArtistImage({ name, image }: ArtistImageProps) {
         >
           {initials}
         </div>
-      ) : image && isAllowedSourceUrl(image.sourceUrl) ? (
+      ) : image && isAllowedCommonsPage(image.sourceUrl) ? (
         <a
           href={image.sourceUrl}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`Ver origem e licença da imagem de ${name}`}
+          aria-label={`Ver origem e licença da imagem de ${name}${attribution ? `: ${attribution}` : ''}`}
           title={attribution || `Imagem de ${name} no Wikimedia Commons`}
           className="absolute inset-0"
         >

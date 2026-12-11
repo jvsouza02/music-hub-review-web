@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Clock3 } from 'lucide-react';
 
 import type { TrackResponse } from '@/lib/api/generated/types.gen';
@@ -5,7 +6,7 @@ import type { TrackResponse } from '@/lib/api/generated/types.gen';
 import { RatingSummary } from '@/features/explore/components/rating-summary';
 
 import { AlbumCover } from '@/components/media/album-cover';
-import { getReleaseCoverUrl } from '@/lib/media/cover-art';
+import { getReleaseGroupCoverUrl } from '@/lib/media/cover-art';
 
 type TrackCardProps = {
   track: TrackResponse;
@@ -25,10 +26,14 @@ function formatDuration(durationMs: number | null): string {
 
 export function TrackCard({ track }: TrackCardProps) {
   return (
-    <article className="flex min-w-0 items-center gap-4 rounded-xl border border-border bg-card p-4 shadow-card transition-colors hover:border-primary/40">
+    <Link
+      href={`/tracks/${track.mbid}`}
+      aria-label={`Ver detalhes da faixa ${track.title}`}
+      className="group flex min-w-0 items-center gap-4 rounded-xl border border-border bg-card p-4 shadow-card transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+    >
       <div className="size-11 shrink-0">
         <AlbumCover
-          src={getReleaseCoverUrl(track.album_mbid)}
+          src={getReleaseGroupCoverUrl(track.album_mbid)}
           alt={`Capa do álbum da faixa ${track.title}`}
           className="rounded-xl"
           sizes="44px"
@@ -51,6 +56,6 @@ export function TrackCard({ track }: TrackCardProps) {
       <div className="shrink-0">
         <RatingSummary averageScore={track.average_score} reviewCount={track.review_count} />
       </div>
-    </article>
+    </Link>
   );
 }

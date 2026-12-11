@@ -3,6 +3,7 @@ import 'server-only';
 import {
   getAlbumById,
   getAlbumByMbid,
+  getAlbumByReleaseGroup,
   listAlbums,
   listAlbumTracks,
   searchAlbums,
@@ -33,6 +34,18 @@ export async function fetchAlbumByMbid(albumMbid: string) {
   return unwrapApiResult(result);
 }
 
+export async function fetchAlbumByReleaseGroup(
+  releaseGroupMbid: string,
+) {
+  const result = await getAlbumByReleaseGroup({
+    path: {
+      release_group_mbid: releaseGroupMbid,
+    },
+  });
+
+  return unwrapApiResult(result);
+}
+
 export async function fetchAlbums(params: PaginationParams = {}) {
   const result = await listAlbums({
     query: normalizePagination(params),
@@ -51,7 +64,10 @@ export async function fetchAlbumTracks(albumId: string) {
   return unwrapApiResult(result);
 }
 
-export async function searchAlbumsByTerm(query: string, signal?: AbortSignal) {
+export async function searchAlbumsByTerm(
+  query: string,
+  signal?: AbortSignal,
+) {
   const result = await searchAlbums({
     query: {
       query,

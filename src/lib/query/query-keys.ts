@@ -25,32 +25,43 @@ const albums = resourceKeys('albums');
 const tracks = resourceKeys('tracks');
 const reviews = resourceKeys('reviews');
 const users = resourceKeys('users');
+const media = ['music-hub', 'media'] as const;
 
 export const queryKeys = {
+  media: {
+    all: media,
+    artistImages: (mbids: readonly string[]) => [...media, 'artist-images', ...mbids] as const,
+  },
   users: {
     ...users,
     current: () => [...users.all, 'current'] as const,
-    publicProfile: (userId: string) => [...users.all, 'public-profile', userId] as const,
+    publicProfile: (userId: string) =>
+      [...users.all, 'public-profile', userId] as const,
   },
 
   artists: {
     ...artists,
     byMbid: (mbid: string) => [...artists.all, 'mbid', mbid] as const,
-    albums: (artistId: string) => [...artists.detail(artistId), 'albums'] as const,
-    search: (term: string) => [...artists.all, 'search', term.trim()] as const,
+    albums: (artistId: string) =>
+      [...artists.detail(artistId), 'albums'] as const,
+    search: (term: string) =>
+      [...artists.all, 'search', term.trim()] as const,
   },
 
   albums: {
     ...albums,
     byMbid: (mbid: string) => [...albums.all, 'mbid', mbid] as const,
-    tracks: (albumId: string) => [...albums.detail(albumId), 'tracks'] as const,
-    search: (term: string) => [...albums.all, 'search', term.trim()] as const,
+    tracks: (albumId: string) =>
+      [...albums.detail(albumId), 'tracks'] as const,
+    search: (term: string) =>
+      [...albums.all, 'search', term.trim()] as const,
   },
 
   tracks: {
     ...tracks,
     byMbid: (mbid: string) => [...tracks.all, 'mbid', mbid] as const,
-    search: (term: string) => [...tracks.all, 'search', term.trim()] as const,
+    search: (term: string) =>
+      [...tracks.all, 'search', term.trim()] as const,
   },
 
   reviews: {
@@ -60,14 +71,22 @@ export const queryKeys = {
         ...reviews.all,
         'by-user',
         userId,
-        { limit: params.limit ?? 20, offset: params.offset ?? 0 },
+        {
+          limit: params.limit ?? 20,
+          offset: params.offset ?? 0,
+        },
       ] as const,
     byTrack: (trackId: string, params: PaginationParams = {}) =>
       [
         ...reviews.all,
         'by-track',
         trackId,
-        { limit: params.limit ?? 20, offset: params.offset ?? 0 },
+        {
+          limit: params.limit ?? 20,
+          offset: params.offset ?? 0,
+        },
       ] as const,
+    byAlbum: (albumId: string) =>
+      [...reviews.all, 'by-album', albumId] as const,
   },
 };

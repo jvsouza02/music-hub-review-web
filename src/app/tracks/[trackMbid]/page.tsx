@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { ArrowLeft, Music2 } from 'lucide-react';
 
+import { AlbumCover } from '@/components/media/album-cover';
+import { getReleaseGroupCoverUrl } from '@/lib/media/cover-art';
+
 import { ApiError } from '@/lib/api/api-error';
 
 import { fetchTrackByMbid } from '@/features/tracks/api/server';
@@ -96,8 +99,20 @@ export default async function TrackDetailsPage({ params }: TrackPageProps) {
 
       <section className="mb-10 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-          <div className="flex size-24 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary sm:size-32">
-            <Music2 aria-hidden="true" className="size-12 sm:size-16" />
+          <div className="size-24 shrink-0 sm:size-32">
+            {track.album_mbid ? (
+              <AlbumCover
+                src={getReleaseGroupCoverUrl(track.album_mbid)}
+                alt={`Capa do álbum ${track.album_title ?? 'associado à faixa'}`}
+                sizes="(max-width: 640px) 96px, 128px"
+                loading="eager"
+                className="h-full w-full rounded-2xl"
+              />
+            ) : (
+              <div className="flex size-full items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Music2 aria-hidden="true" className="size-12 sm:size-16" />
+              </div>
+            )}
           </div>
 
           <div className="min-w-0 flex-1">

@@ -134,4 +134,62 @@ describe('CatalogSearch', () => {
       ]),
     );
   });
+
+  it('loads artist images in a separate batch after artist search results arrive', async () => {
+    const artistMbid = 'd1f3e5a7-9b2c-4d6e-8f10-123456789abc';
+    const artist = {
+      mbid: artistMbid,
+      name: 'Linkin Park',
+      disambiguation: 'American rock band',
+      country: 'US',
+      average_score: null,
+      review_count: 0,
+    };
+
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url === `/api/catalog/artists/search?query=LP`) {
+        return Promise.resolve(
+          new Response(JSON.stringify([artist]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+
+      if (url === '/api/media/artist-images') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ [artistMbid]: null }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+
+      return Promise.resolve(createSearchResponse());
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderCatalogSearch();
+
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: /artista, álbum ou faixa/i }),
+      { target: { value: 'LP' } },
+    );
+
+    expect(
+      await screen.findByRole('link', { name: 'Ver detalhes de Linkin Park' }),
+    ).toHaveAttribute('href', `/artists/${artistMbid}`);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/media/artist-images',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ mbids: [artistMbid] }),
+        }),
+      );
+    });
+  });
+
 });
