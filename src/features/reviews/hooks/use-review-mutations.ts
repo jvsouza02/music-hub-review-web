@@ -2,6 +2,7 @@ import {
   useIsMutating,
   useMutation,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query';
 
 import {
@@ -21,6 +22,14 @@ import type { ReviewListQueryData } from '@/features/reviews/types';
 import { queryKeys } from '@/lib/query/query-keys';
 
 const PAGE_SIZE = 20;
+
+function invalidateCatalogSearches(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.artists.searches() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.albums.searches() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.tracks.searches() }),
+  ]);
+}
 
 export function reviewMutationsKey(trackId: string | null) {
   return ['reviews', 'track', trackId ?? 'unavailable'] as const;
@@ -158,9 +167,10 @@ export function useCreateReviewMutation(
     },
 
     onSettled: () => {
-      return queryClient.invalidateQueries({
-        queryKey,
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey }),
+        invalidateCatalogSearches(queryClient),
+      ]);
     },
   });
 }
@@ -228,9 +238,10 @@ export function useUpdateReviewMutation(trackId: string | null) {
     },
 
     onSettled: () => {
-      return queryClient.invalidateQueries({
-        queryKey,
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey }),
+        invalidateCatalogSearches(queryClient),
+      ]);
     },
   });
 }
@@ -280,9 +291,10 @@ export function useDeleteReviewMutation(trackId: string | null) {
     },
 
     onSettled: () => {
-      return queryClient.invalidateQueries({
-        queryKey,
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey }),
+        invalidateCatalogSearches(queryClient),
+      ]);
     },
   });
 }

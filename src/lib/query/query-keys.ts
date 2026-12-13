@@ -17,6 +17,7 @@ function resourceKeys(resource: string) {
       ] as const,
     details: () => [...all, 'detail'] as const,
     detail: (id: string) => [...all, 'detail', id] as const,
+    searches: () => [...all, 'search'] as const,
   };
 }
 
@@ -44,8 +45,9 @@ export const queryKeys = {
     byMbid: (mbid: string) => [...artists.all, 'mbid', mbid] as const,
     albums: (artistId: string) =>
       [...artists.detail(artistId), 'albums'] as const,
-    search: (term: string) =>
-      [...artists.all, 'search', term.trim()] as const,
+    searches: artists.searches,
+    search: (term: string) => [...artists.searches(), term.trim()] as const,
+    localSearch: (term: string) => [...artists.searches(), 'local', term.trim()] as const,
   },
 
   albums: {
@@ -53,15 +55,17 @@ export const queryKeys = {
     byMbid: (mbid: string) => [...albums.all, 'mbid', mbid] as const,
     tracks: (albumId: string) =>
       [...albums.detail(albumId), 'tracks'] as const,
-    search: (term: string) =>
-      [...albums.all, 'search', term.trim()] as const,
+    searches: albums.searches,
+    search: (term: string) => [...albums.searches(), term.trim()] as const,
+    localSearch: (term: string) => [...albums.searches(), 'local', term.trim()] as const,
   },
 
   tracks: {
     ...tracks,
     byMbid: (mbid: string) => [...tracks.all, 'mbid', mbid] as const,
-    search: (term: string) =>
-      [...tracks.all, 'search', term.trim()] as const,
+    searches: tracks.searches,
+    search: (term: string) => [...tracks.searches(), term.trim()] as const,
+    localSearch: (term: string) => [...tracks.searches(), 'local', term.trim()] as const,
   },
 
   reviews: {

@@ -197,6 +197,45 @@ describe('Review mutations optimistic rollback', () => {
     });
   });
 
+  it('invalidates catalog search caches after creating a review', async () => {
+    const initialData = createInitialData();
+    const { queryClient, Wrapper } = createTestEnvironment(initialData);
+
+    const searchKeys = [
+      queryKeys.artists.search('Linkin Park'),
+      queryKeys.albums.search('Hybrid Theory'),
+      queryKeys.tracks.search('In the End'),
+    ];
+
+    searchKeys.forEach((searchKey) => {
+      queryClient.setQueryData(searchKey, []);
+    });
+
+    vi.mocked(createReviewRequest).mockResolvedValue(
+      createReview({
+        id: '7fc127b1-7033-462a-aacd-b76cc3f3a6f5',
+        body: 'New review',
+      }),
+    );
+
+    const { result } = renderHook(
+      () => useCreateReviewMutation(TRACK_ID, USER_ID),
+      { wrapper: Wrapper },
+    );
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        track_mbid: 'a2d5d2f7-3f3c-4e4b-9d2a-8d7b1a2c3d4e',
+        score: 4,
+        body: 'New review',
+      });
+    });
+
+    searchKeys.forEach((searchKey) => {
+      expect(queryClient.getQueryState(searchKey)?.isInvalidated).toBe(true);
+    });
+  });
+
   it('restores the original score and body when updating fails', async () => {
     const initialData = createInitialData();
 

@@ -28,6 +28,7 @@ export function TrackCard({ track }: TrackCardProps) {
   return (
     <Link
       href={`/tracks/${track.mbid}`}
+      prefetch={false}
       aria-label={`Ver detalhes da faixa ${track.title}`}
       className="group flex min-w-0 items-center gap-4 rounded-xl border border-border bg-card p-4 shadow-card transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
     >

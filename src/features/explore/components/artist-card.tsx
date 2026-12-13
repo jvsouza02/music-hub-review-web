@@ -19,6 +19,7 @@ export function ArtistCard({ artist, image = null }: ArtistCardProps) {
 
       <Link
         href={`/artists/${artist.mbid}`}
+        prefetch={false}
         aria-label={`Ver detalhes do artista ${artist.name}`}
         className="flex min-w-0 flex-1 items-start gap-4 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >

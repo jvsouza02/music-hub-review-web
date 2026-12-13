@@ -18,6 +18,7 @@ export function AlbumCard({ album }: AlbumCardProps) {
   return (
     <Link
       href={`/albums/release-group/${album.mbid}`}
+      prefetch={false}
       aria-label={`Ver detalhes do álbum ${album.title}`}
       className="group block min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-3 shadow-card transition-all hover:-translate-y-1 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
     >

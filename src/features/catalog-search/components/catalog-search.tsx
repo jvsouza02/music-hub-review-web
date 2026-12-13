@@ -4,11 +4,11 @@ import Link from 'next/link';
 
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { Music2, Search, X } from 'lucide-react';
 
+import { ApiError } from '@/lib/api/api-error';
 import { queryKeys } from '@/lib/query/query-keys';
 
 import { Button } from '@/components/ui/button';
@@ -47,6 +47,55 @@ import type { TrackSearchItem } from '@/features/tracks/schemas/track-search.sch
 import { fetchCatalogSearch } from '@/features/catalog-search/api/search';
 
 const MIN_SEARCH_LENGTH = 2;
+const SEARCH_DEBOUNCE_MS = 400;
+const REMOTE_SEARCH_DEBOUNCE_MS = 1_200;
+const SEARCH_RESULT_LIMIT = 25;
+const SEARCH_STALE_TIME_MS = 5 * 60 * 1_000;
+const SEARCH_GC_TIME_MS = 10 * 60 * 1_000;
+
+function normalizeSearchTerm(value: string): string {
+  return value.trim().replace(/\s+/g, ' ');
+}
+
+function normalizeForComparison(value: string): string {
+  return normalizeSearchTerm(value)
+    .normalize('NFKD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('pt-BR');
+}
+
+function hasFullLocalResultPage<T>(items: readonly T[] | undefined): boolean {
+  return (items?.length ?? 0) >= SEARCH_RESULT_LIMIT;
+}
+
+function hasExactArtistMatch(
+  items: readonly ArtistSearchItem[] | undefined,
+  query: string,
+): boolean {
+  const normalizedQuery = normalizeForComparison(query);
+
+  return (
+    items?.some((artist) => normalizeForComparison(artist.name) === normalizedQuery) ??
+    false
+  );
+}
+
+function shouldRetryCatalogSearch(failureCount: number, error: Error): boolean {
+  if (error.name === 'AbortError') {
+    return false;
+  }
+
+  if (error instanceof ApiError) {
+    return (
+      error.status === 429 &&
+      failureCount < 1 &&
+      error.retryAfterMs !== undefined &&
+      error.retryAfterMs <= 30_000
+    );
+  }
+
+  return failureCount < 1;
+}
 
 function formatRating(
   averageScore: number | null | undefined,
@@ -96,10 +145,22 @@ function SearchSkeleton({ label }: { label: string }) {
   );
 }
 
+type SearchQueryState<T> = {
+  data: T[];
+  isPending: boolean;
+  isError: boolean;
+  error: Error | null;
+  isSuccess: boolean;
+  isFetching: boolean;
+  isRemotePending: boolean;
+  remoteError: Error | null;
+  refetch: () => Promise<void>;
+};
+
 type SearchResultSectionProps<T> = {
   title: string;
   label: string;
-  query: UseQueryResult<T[], Error>;
+  query: SearchQueryState<T>;
   isDebouncing: boolean;
   getKey: (item: T) => string;
   renderItem: (item: T) => ReactNode;
@@ -121,7 +182,7 @@ function SearchResultSection<T>({
     content = (
       <ErrorState
         title={`Não foi possível pesquisar ${label.toLowerCase()}.`}
-        description={query.error.message}
+        description={query.error?.message ?? 'Tente novamente em instantes.'}
         onRetry={() => void query.refetch()}
       />
     );
@@ -133,15 +194,35 @@ function SearchResultSection<T>({
         <p className="mt-1 text-xs text-muted-foreground">
           Tente pesquisar utilizando outro termo.
         </p>
+
+        {query.remoteError ? (
+          <p className="mt-3 text-xs text-muted-foreground" role="status">
+            O catálogo externo está temporariamente indisponível. Não encontramos correspondências locais.
+          </p>
+        ) : null}
       </div>
     );
   } else if (query.isSuccess) {
     content = (
-      <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
-        {query.data.map((item) => (
-          <div key={getKey(item)}>{renderItem(item)}</div>
-        ))}
-      </div>
+      <>
+        <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+          {query.data.map((item) => (
+            <div key={getKey(item)}>{renderItem(item)}</div>
+          ))}
+        </div>
+
+        {query.isRemotePending ? (
+          <p className="mt-3 text-xs text-muted-foreground" role="status">
+            Exibindo resultados locais; consultaremos o catálogo externo se necessário.
+          </p>
+        ) : null}
+
+        {query.remoteError ? (
+          <p className="mt-3 text-xs text-muted-foreground" role="status">
+            O catálogo externo está temporariamente indisponível. Estes são os resultados locais.
+          </p>
+        ) : null}
+      </>
     );
   } else {
     content = <SearchSkeleton label={label.toLowerCase()} />;
@@ -182,6 +263,7 @@ function ArtistResultCard({
 
       <Link
         href={`/artists/${artist.mbid}`}
+        prefetch={false}
         aria-label={`Ver detalhes de ${artist.name}`}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
@@ -221,6 +303,7 @@ function AlbumResultCard({ album }: { album: AlbumSearchItem }) {
   return (
     <Link
       href={`/albums/release-group/${album.mbid}`}
+      prefetch={false}
       aria-label={`Ver detalhes do álbum ${album.title}`}
       className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
     >
@@ -258,6 +341,7 @@ function TrackResultCard({ track }: { track: TrackSearchItem }) {
   return (
     <Link
       href={`/tracks/${track.mbid}`}
+      prefetch={false}
       aria-label={`Ver detalhes de ${track.title}, por ${track.artist_name}`}
       className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
     >
@@ -292,18 +376,146 @@ function TrackResultCard({ track }: { track: TrackSearchItem }) {
   );
 }
 
+type RatedSearchItem = {
+  mbid: string;
+  average_score?: number | null;
+  review_count?: number | null;
+};
+
+function mergeSearchResults<T extends RatedSearchItem>(
+  localResults: readonly T[],
+  externalResults: readonly T[],
+): T[] {
+  const merged = new Map<string, T>();
+
+  for (const item of localResults) {
+    merged.set(item.mbid.toLowerCase(), item);
+  }
+
+  for (const item of externalResults) {
+    const key = item.mbid.toLowerCase();
+    const localItem = merged.get(key);
+
+    if (!localItem) {
+      merged.set(key, item);
+      continue;
+    }
+
+    merged.set(key, {
+      ...localItem,
+      ...item,
+      average_score: localItem.average_score ?? item.average_score,
+      review_count: Math.max(localItem.review_count ?? 0, item.review_count ?? 0),
+    });
+  }
+
+  return [...merged.values()];
+}
+
+function combineSearchQueries<T extends RatedSearchItem>(
+  localQuery: {
+    data: T[] | undefined;
+    isPending: boolean;
+    isFetching: boolean;
+    isError: boolean;
+    error: Error | null;
+    refetch: () => Promise<unknown>;
+  },
+  externalQuery: {
+    data: T[] | undefined;
+    isPending: boolean;
+    isFetching: boolean;
+    isError: boolean;
+    error: Error | null;
+    refetch: () => Promise<unknown>;
+  },
+  externalRequired: boolean,
+  externalEnabled: boolean,
+): SearchQueryState<T> {
+  const localResults = localQuery.data ?? [];
+  const externalResults = externalEnabled ? (externalQuery.data ?? []) : [];
+  const data = mergeSearchResults(localResults, externalResults);
+  const isRemotePending =
+    externalRequired &&
+    (!externalEnabled || externalQuery.isPending || externalQuery.isFetching);
+  const isPending =
+    data.length === 0 &&
+    (localQuery.isPending || localQuery.isFetching || isRemotePending);
+  const isError =
+    data.length === 0 &&
+    localQuery.isError &&
+    externalRequired &&
+    externalEnabled &&
+    externalQuery.isError;
+
+  return {
+    data,
+    isPending,
+    isError,
+    error: externalQuery.error ?? localQuery.error,
+    isSuccess: !isPending && !isError,
+    isFetching: localQuery.isFetching || (externalEnabled && externalQuery.isFetching),
+    isRemotePending,
+    remoteError: externalEnabled && externalQuery.isError ? externalQuery.error : null,
+    refetch: async () => {
+      const refetches = [localQuery.refetch()];
+
+      if (externalEnabled) {
+        refetches.push(externalQuery.refetch());
+      }
+
+      await Promise.all(refetches);
+    },
+  };
+}
+
 export function CatalogSearch() {
   const [inputValue, setInputValue] = useState('');
 
   const queryClient = useQueryClient();
 
-  const debouncedValue = useDebouncedValue(inputValue, 300);
-  const query = debouncedValue.trim();
+  const debouncedValue = useDebouncedValue(inputValue, SEARCH_DEBOUNCE_MS);
+  const remoteDebouncedValue = useDebouncedValue(
+    inputValue,
+    REMOTE_SEARCH_DEBOUNCE_MS,
+  );
+  const query = normalizeSearchTerm(debouncedValue);
+  const remoteQuery = normalizeSearchTerm(remoteDebouncedValue);
 
-  const isDebouncing = inputValue.trim() !== query;
+  const isDebouncing = normalizeSearchTerm(inputValue) !== query;
+  const isRemoteDebouncing = remoteQuery !== query;
   const canSearch = query.length >= MIN_SEARCH_LENGTH;
 
-  const artistQuery = useQuery({
+  const artistLocalQuery = useQuery({
+    queryKey: queryKeys.artists.localSearch(query),
+    queryFn: ({ signal }) =>
+      fetchCatalogSearch({
+        endpoint: '/api/catalog/artists/search/local',
+        query,
+        signal,
+        resultsSchema: artistSearchResultsSchema,
+        errorSchema: artistSearchErrorSchema,
+        fallbackCode: 'LOCAL_ARTIST_SEARCH_FAILED',
+        fallbackMessage: 'Não foi possível pesquisar artistas locais.',
+        invalidResponseCode: 'INVALID_LOCAL_ARTIST_SEARCH_RESPONSE',
+        invalidResponseMessage: 'O serviço retornou dados locais inválidos para artistas.',
+      }),
+    enabled: canSearch,
+    staleTime: SEARCH_STALE_TIME_MS,
+    gcTime: SEARCH_GC_TIME_MS,
+    retry: false,
+  });
+
+  const artistRemoteRequired =
+    canSearch &&
+    (artistLocalQuery.isError ||
+      (artistLocalQuery.isSuccess &&
+        !hasFullLocalResultPage(artistLocalQuery.data) &&
+        !hasExactArtistMatch(artistLocalQuery.data, query)));
+  const artistRemoteEnabled =
+    artistRemoteRequired && !isRemoteDebouncing;
+
+  const artistRemoteQuery = useQuery({
     queryKey: queryKeys.artists.search(query),
     queryFn: ({ signal }) =>
       fetchCatalogSearch({
@@ -317,11 +529,48 @@ export function CatalogSearch() {
         invalidResponseCode: 'INVALID_ARTIST_SEARCH_RESPONSE',
         invalidResponseMessage: 'O serviço retornou dados inválidos para artistas.',
       }),
-    enabled: canSearch,
-    staleTime: 30_000,
+    enabled: artistRemoteEnabled,
+    staleTime: SEARCH_STALE_TIME_MS,
+    gcTime: SEARCH_GC_TIME_MS,
+    retry: shouldRetryCatalogSearch,
   });
 
-  const albumQuery = useQuery({
+  const artistQuery = combineSearchQueries<ArtistSearchItem>(
+    artistLocalQuery,
+    artistRemoteQuery,
+    artistRemoteRequired,
+    artistRemoteEnabled,
+  );
+
+  const albumLocalQuery = useQuery({
+    queryKey: queryKeys.albums.localSearch(query),
+    queryFn: ({ signal }) =>
+      fetchCatalogSearch({
+        endpoint: '/api/catalog/albums/search/local',
+        query,
+        signal,
+        resultsSchema: albumSearchResultsSchema,
+        errorSchema: albumSearchErrorSchema,
+        fallbackCode: 'LOCAL_ALBUM_SEARCH_FAILED',
+        fallbackMessage: 'Não foi possível pesquisar álbuns locais.',
+        invalidResponseCode: 'INVALID_LOCAL_ALBUM_SEARCH_RESPONSE',
+        invalidResponseMessage: 'O serviço retornou dados locais inválidos para álbuns.',
+      }),
+    enabled: canSearch,
+    staleTime: SEARCH_STALE_TIME_MS,
+    gcTime: SEARCH_GC_TIME_MS,
+    retry: false,
+  });
+
+  const albumRemoteRequired =
+    canSearch &&
+    (albumLocalQuery.isError ||
+      (albumLocalQuery.isSuccess &&
+        !hasFullLocalResultPage(albumLocalQuery.data)));
+  const albumRemoteEnabled =
+    albumRemoteRequired && !isRemoteDebouncing;
+
+  const albumRemoteQuery = useQuery({
     queryKey: queryKeys.albums.search(query),
     queryFn: ({ signal }) =>
       fetchCatalogSearch({
@@ -335,13 +584,48 @@ export function CatalogSearch() {
         invalidResponseCode: 'INVALID_ALBUM_SEARCH_RESPONSE',
         invalidResponseMessage: 'O serviço retornou dados inválidos para álbuns.',
       }),
-    enabled: canSearch,
-    staleTime: 30_000,
+    enabled: albumRemoteEnabled,
+    staleTime: SEARCH_STALE_TIME_MS,
+    gcTime: SEARCH_GC_TIME_MS,
+    retry: shouldRetryCatalogSearch,
   });
 
-  const artistImages = useArtistImages(artistQuery.data?.map((artist) => artist.mbid) ?? []);
+  const albumQuery = combineSearchQueries<AlbumSearchItem>(
+    albumLocalQuery,
+    albumRemoteQuery,
+    albumRemoteRequired,
+    albumRemoteEnabled,
+  );
 
-  const trackQuery = useQuery({
+  const trackLocalQuery = useQuery({
+    queryKey: queryKeys.tracks.localSearch(query),
+    queryFn: ({ signal }) =>
+      fetchCatalogSearch({
+        endpoint: '/api/catalog/tracks/search/local',
+        query,
+        signal,
+        resultsSchema: trackSearchResultsSchema,
+        errorSchema: trackSearchErrorSchema,
+        fallbackCode: 'LOCAL_TRACK_SEARCH_FAILED',
+        fallbackMessage: 'Não foi possível pesquisar faixas locais.',
+        invalidResponseCode: 'INVALID_LOCAL_TRACK_SEARCH_RESPONSE',
+        invalidResponseMessage: 'O serviço retornou dados locais inválidos para faixas.',
+      }),
+    enabled: canSearch,
+    staleTime: SEARCH_STALE_TIME_MS,
+    gcTime: SEARCH_GC_TIME_MS,
+    retry: false,
+  });
+
+  const trackRemoteRequired =
+    canSearch &&
+    (trackLocalQuery.isError ||
+      (trackLocalQuery.isSuccess &&
+        !hasFullLocalResultPage(trackLocalQuery.data)));
+  const trackRemoteEnabled =
+    trackRemoteRequired && !isRemoteDebouncing;
+
+  const trackRemoteQuery = useQuery({
     queryKey: queryKeys.tracks.search(query),
     queryFn: ({ signal }) =>
       fetchCatalogSearch({
@@ -355,9 +639,20 @@ export function CatalogSearch() {
         invalidResponseCode: 'INVALID_TRACK_SEARCH_RESPONSE',
         invalidResponseMessage: 'O serviço retornou dados inválidos para faixas.',
       }),
-    enabled: canSearch,
-    staleTime: 30_000,
+    enabled: trackRemoteEnabled,
+    staleTime: SEARCH_STALE_TIME_MS,
+    gcTime: SEARCH_GC_TIME_MS,
+    retry: shouldRetryCatalogSearch,
   });
+
+  const trackQuery = combineSearchQueries<TrackSearchItem>(
+    trackLocalQuery,
+    trackRemoteQuery,
+    trackRemoteRequired,
+    trackRemoteEnabled,
+  );
+
+  const artistImages = useArtistImages(artistQuery.data?.map((artist) => artist.mbid) ?? []);
 
   useEffect(() => {
     if (!isDebouncing) {
@@ -366,11 +661,23 @@ export function CatalogSearch() {
 
     void Promise.all([
       queryClient.cancelQueries({
+        queryKey: queryKeys.artists.localSearch(query),
+        exact: true,
+      }),
+      queryClient.cancelQueries({
         queryKey: queryKeys.artists.search(query),
         exact: true,
       }),
       queryClient.cancelQueries({
+        queryKey: queryKeys.albums.localSearch(query),
+        exact: true,
+      }),
+      queryClient.cancelQueries({
         queryKey: queryKeys.albums.search(query),
+        exact: true,
+      }),
+      queryClient.cancelQueries({
+        queryKey: queryKeys.tracks.localSearch(query),
         exact: true,
       }),
       queryClient.cancelQueries({
@@ -420,6 +727,7 @@ export function CatalogSearch() {
         <input
           id="catalog-search-input"
           type="search"
+          maxLength={100}
           value={inputValue}
           onChange={(event) => setInputValue(event.target.value)}
           placeholder="Digite o nome de um artista, álbum ou faixa..."
