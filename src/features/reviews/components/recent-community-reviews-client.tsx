@@ -2,18 +2,12 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { MessageCircle, Star } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 
 import { fetchRecentCommunityReviewsRequest } from '@/features/reviews/api/client';
 import type { CommunityReviewItem } from '@/features/reviews/types';
 import { queryKeys } from '@/lib/query/query-keys';
-
-function formatScore(score: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(score);
-}
+import { ReviewRating } from './review-rating';
 
 function formatDate(value: string): string | null {
   const date = new Date(value);
@@ -38,19 +32,14 @@ function CommunityReviewCard({ review }: { review: CommunityReviewItem }) {
           {date && <p className="mt-1 text-xs text-muted-foreground">{date}</p>}
         </div>
 
-        <span
-          aria-label={`Nota ${formatScore(review.score)} de 5`}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 py-1.5 text-sm font-semibold text-primary"
-        >
-          <Star aria-hidden="true" className="size-3.5 fill-current" />
-          {formatScore(review.score)}
-        </span>
+        <ReviewRating
+          score={review.score}
+          className="shrink-0 rounded-lg bg-primary/10 px-2.5 py-1.5 text-primary"
+        />
       </div>
 
       <div className="mt-4 min-w-0">
-        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          Avaliou
-        </p>
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Avaliou</p>
         <Link
           href={`/tracks/${review.track.mbid}`}
           className="mt-1 block truncate font-heading text-lg font-bold transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -58,8 +47,8 @@ function CommunityReviewCard({ review }: { review: CommunityReviewItem }) {
           {review.track.title}
         </Link>
 
-        {review.track.artist_name && (
-          review.track.artist_mbid ? (
+        {review.track.artist_name &&
+          (review.track.artist_mbid ? (
             <Link
               href={`/artists/${review.track.artist_mbid}`}
               className="mt-1 inline-block max-w-full truncate text-sm text-primary hover:underline"
@@ -70,8 +59,7 @@ function CommunityReviewCard({ review }: { review: CommunityReviewItem }) {
             <p className="mt-1 truncate text-sm text-muted-foreground">
               {review.track.artist_name}
             </p>
-          )
-        )}
+          ))}
 
         {review.track.album_title && (
           <p className="mt-1 truncate text-xs text-muted-foreground">
@@ -123,9 +111,7 @@ export function RecentCommunityReviewsClient({
     >
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-bold tracking-[0.2em] text-primary uppercase">
-            Comunidade
-          </p>
+          <p className="text-xs font-bold tracking-[0.2em] text-primary uppercase">Comunidade</p>
           <h2
             id="recent-community-reviews-title"
             className="mt-3 font-heading text-3xl font-bold tracking-tight sm:text-4xl"

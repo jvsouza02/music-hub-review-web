@@ -7,9 +7,8 @@ import { getResponseMessage } from '@/features/reviews/api/client';
 
 import type { TrackResponse } from '@/lib/api/generated/types.gen';
 
-import type {
-  AlbumReviewPage,
-} from '@/features/reviews/types';
+import type { AlbumReviewPage } from '@/features/reviews/types';
+import { ReviewRating } from './review-rating';
 
 import { queryKeys } from '@/lib/query/query-keys';
 import { withBasePath } from '@/lib/app-path';
@@ -57,12 +56,9 @@ function isAlbumReviewPage(value: unknown): value is AlbumReviewPage {
       typeof reviewData.user_id === 'string' &&
       typeof reviewData.track_id === 'string' &&
       typeof reviewData.score === 'number' &&
-      (typeof reviewData.body === 'string' ||
-        reviewData.body === null) &&
-      (typeof reviewData.created_at === 'string' ||
-        reviewData.created_at === null) &&
-      (typeof reviewData.updated_at === 'string' ||
-        reviewData.updated_at === null);
+      (typeof reviewData.body === 'string' || reviewData.body === null) &&
+      (typeof reviewData.created_at === 'string' || reviewData.created_at === null) &&
+      (typeof reviewData.updated_at === 'string' || reviewData.updated_at === null);
 
     if (!validReview) {
       return false;
@@ -78,18 +74,8 @@ function isAlbumReviewPage(value: unknown): value is AlbumReviewPage {
 
     const authorData = author as Record<string, unknown>;
 
-    return (
-      typeof authorData.id === 'string' &&
-      typeof authorData.username === 'string'
-    );
+    return typeof authorData.id === 'string' && typeof authorData.username === 'string';
   });
-}
-
-function formatScore(score: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(score);
 }
 
 function formatDate(value: string | null): string | null {
@@ -113,10 +99,7 @@ function AlbumReviewListSkeleton() {
   return (
     <div className="space-y-3" role="status" aria-label="Carregando avaliações">
       {Array.from({ length: 3 }).map((_, index) => (
-        <div
-          key={index}
-          className="animate-pulse rounded-xl border border-border bg-card p-5"
-        >
+        <div key={index} className="animate-pulse rounded-xl border border-border bg-card p-5">
           <div className="flex items-center gap-3">
             <div className="size-10 rounded-full bg-muted" />
 
@@ -137,11 +120,7 @@ function AlbumReviewListSkeleton() {
   );
 }
 
-export function AlbumReviewList({
-  albumId,
-  tracks,
-  totalCount,
-}: AlbumReviewListProps) {
+export function AlbumReviewList({ albumId, tracks, totalCount }: AlbumReviewListProps) {
   const query = useInfiniteQuery({
     queryKey: queryKeys.reviews.byAlbum(albumId),
 
@@ -169,17 +148,14 @@ export function AlbumReviewList({
         const message = await getResponseMessage(response);
 
         throw new Error(
-          message ??
-            `Não foi possível carregar as avaliações (HTTP ${response.status}).`,
+          message ?? `Não foi possível carregar as avaliações (HTTP ${response.status}).`,
         );
       }
 
       const payload: unknown = await response.json();
 
       if (!isAlbumReviewPage(payload)) {
-        throw new Error(
-          'A resposta das avaliações do álbum é inválida.',
-        );
+        throw new Error('A resposta das avaliações do álbum é inválida.');
       }
 
       return {
@@ -189,38 +165,25 @@ export function AlbumReviewList({
     },
 
     getNextPageParam: (lastPage, _allPages, lastPageParam) =>
-      lastPage.hasMore
-        ? lastPageParam + PAGE_SIZE
-        : undefined,
+      lastPage.hasMore ? lastPageParam + PAGE_SIZE : undefined,
   });
 
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
 
-  const trackById = new Map(
-    tracks.map((track) => [track.id, track]),
-  );
+  const trackById = new Map(tracks.map((track) => [track.id, track]));
 
   const cachedTotalCount = query.data?.pages[0]?.totalCount ?? totalCount;
   const displayedCount = Math.max(cachedTotalCount, items.length);
 
   return (
-    <section
-      aria-labelledby="album-reviews-heading"
-      className="space-y-5"
-    >
+    <section aria-labelledby="album-reviews-heading" className="space-y-5">
       <div>
-        <h2
-          id="album-reviews-heading"
-          className="text-xl font-bold tracking-tight sm:text-2xl"
-        >
+        <h2 id="album-reviews-heading" className="text-xl font-bold tracking-tight sm:text-2xl">
           Avaliações da comunidade
         </h2>
 
         <p className="mt-1 text-sm text-muted-foreground">
-          {displayedCount}{' '}
-          {displayedCount === 1
-            ? 'avaliação publicada'
-            : 'avaliações publicadas'}
+          {displayedCount} {displayedCount === 1 ? 'avaliação publicada' : 'avaliações publicadas'}
         </p>
       </div>
 
@@ -231,9 +194,7 @@ export function AlbumReviewList({
           className="rounded-xl border border-destructive/30 bg-card p-6 text-center"
           role="alert"
         >
-          <p className="font-medium">
-            Não foi possível carregar as avaliações deste álbum.
-          </p>
+          <p className="font-medium">Não foi possível carregar as avaliações deste álbum.</p>
 
           <button
             type="button"
@@ -253,9 +214,7 @@ export function AlbumReviewList({
 
       {!query.isPending && !query.isError && items.length === 0 && (
         <div className="rounded-xl border border-border bg-card p-6 text-center">
-          <p className="font-medium">
-            Este álbum ainda não possui avaliações.
-          </p>
+          <p className="font-medium">Este álbum ainda não possui avaliações.</p>
 
           <p className="mt-1 text-sm text-muted-foreground">
             Acesse uma das faixas e compartilhe sua opinião com a comunidade!
@@ -285,30 +244,20 @@ export function AlbumReviewList({
                     </div>
 
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">
-                        {username}
-                      </p>
+                      <p className="truncate text-sm font-semibold">{username}</p>
 
-                      {date && (
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {date}
-                        </p>
-                      )}
+                      {date && <p className="mt-0.5 text-xs text-muted-foreground">{date}</p>}
                     </div>
                   </div>
 
-                  <span
-                    aria-label={`Nota ${formatScore(review.score)} de 5`}
-                    className="shrink-0 rounded-lg bg-primary/10 px-3 py-1 text-sm font-semibold text-primary"
-                  >
-                    {formatScore(review.score)} / 5
-                  </span>
+                  <ReviewRating
+                    score={review.score}
+                    className="shrink-0 rounded-lg bg-primary/10 px-3 py-1 text-primary"
+                  />
                 </div>
 
                 <div className="mt-3 text-sm">
-                  <span className="text-muted-foreground">
-                    Faixa:{' '}
-                  </span>
+                  <span className="text-muted-foreground">Faixa: </span>
 
                   {track ? (
                     <Link
@@ -318,21 +267,15 @@ export function AlbumReviewList({
                       {track.title}
                     </Link>
                   ) : (
-                    <span className="text-muted-foreground">
-                      Faixa indisponível
-                    </span>
+                    <span className="text-muted-foreground">Faixa indisponível</span>
                   )}
                 </div>
 
                 <div className="mt-4 text-sm leading-relaxed text-muted-foreground">
                   {review.body?.trim() ? (
-                    <p className="whitespace-pre-wrap">
-                      {review.body}
-                    </p>
+                    <p className="whitespace-pre-wrap">{review.body}</p>
                   ) : (
-                    <p className="italic">
-                      Avaliação sem comentário.
-                    </p>
+                    <p className="italic">Avaliação sem comentário.</p>
                   )}
                 </div>
               </article>

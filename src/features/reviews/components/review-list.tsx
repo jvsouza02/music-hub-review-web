@@ -4,12 +4,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { getResponseMessage } from '@/features/reviews/api/client';
+import { useMyTrackReview } from '@/features/reviews/hooks/use-my-track-review';
 
 import type { ReviewResponse } from '@/lib/api/generated/types.gen';
 import { queryKeys } from '@/lib/query/query-keys';
 import { withBasePath } from '@/lib/app-path';
 
 import type { ReviewListQueryData } from '@/features/reviews/types';
+import { ReviewRating } from './review-rating';
 
 type ReviewListProps = {
   trackId: string | null;
@@ -22,10 +24,7 @@ type ReviewListProps = {
 
 const PAGE_SIZE = 20;
 
-
-function parseReviewPage(
-  value: unknown,
-): { items: ReviewResponse[]; hasMore: boolean } | null {
+function parseReviewPage(value: unknown): { items: ReviewResponse[]; hasMore: boolean } | null {
   if (typeof value !== 'object' || value === null) return null;
 
   const payload = value as Record<string, unknown>;
@@ -49,16 +48,7 @@ function parseReviewPage(
     );
   };
 
-  return items.every(isReview)
-    ? { items, hasMore: payload.hasMore }
-    : null;
-}
-
-function formatScore(score: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(score);
+  return items.every(isReview) ? { items, hasMore: payload.hasMore } : null;
 }
 
 function formatDate(value: string | null): string | null {
@@ -109,24 +99,20 @@ export function ReviewList({
         offset: '0',
       });
 
-      const response = await fetch(
-        `${withBasePath('/api/reviews')}?${searchParams.toString()}`,
-        {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-          },
-          cache: 'no-store',
-          credentials: 'same-origin',
+      const response = await fetch(`${withBasePath('/api/reviews')}?${searchParams.toString()}`, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
         },
-      );
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
 
       if (!response.ok) {
         const message = await getResponseMessage(response);
 
         throw new Error(
-          message ??
-            `Não foi possível carregar as avaliações (HTTP ${response.status}).`,
+          message ?? `Não foi possível carregar as avaliações (HTTP ${response.status}).`,
         );
       }
 
@@ -137,8 +123,7 @@ export function ReviewList({
         throw new Error('A resposta da lista de avaliações é inválida.');
       }
 
-      const cachedData =
-        queryClient.getQueryData<ReviewListQueryData>(queryKey);
+      const cachedData = queryClient.getQueryData<ReviewListQueryData>(queryKey);
 
       return {
         reviews: page.items,
@@ -150,6 +135,18 @@ export function ReviewList({
 
   const reviews = query.data.reviews;
   const totalCount = query.data.totalCount;
+  const myReviewQuery = useMyTrackReview(trackId, currentUserId);
+  const reviewByCurrentUser = currentUserId
+    ? (myReviewQuery.data ?? reviews.find((review) => review.user_id === currentUserId) ?? null)
+    : null;
+  const displayedReviews = reviewByCurrentUser
+    ? [
+        reviewByCurrentUser,
+        ...reviews.filter(
+          (review) => review.id !== reviewByCurrentUser.id && review.user_id !== currentUserId,
+        ),
+      ]
+    : reviews;
 
   async function handleLoadMore() {
     if (!trackId || isLoadingMore || !query.data.hasMore) return;
@@ -164,15 +161,12 @@ export function ReviewList({
         offset: String(reviews.length),
       });
 
-      const response = await fetch(
-        `${withBasePath('/api/reviews')}?${searchParams.toString()}`,
-        {
-          method: 'GET',
-          headers: { Accept: 'application/json' },
-          cache: 'no-store',
-          credentials: 'same-origin',
-        },
-      );
+      const response = await fetch(`${withBasePath('/api/reviews')}?${searchParams.toString()}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
 
       if (!response.ok) {
         const message = await getResponseMessage(response);
@@ -198,9 +192,7 @@ export function ReviewList({
       });
     } catch (error) {
       setLoadMoreError(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível carregar mais avaliações.',
+        error instanceof Error ? error.message : 'Não foi possível carregar mais avaliações.',
       );
     } finally {
       setIsLoadingMore(false);
@@ -213,10 +205,7 @@ export function ReviewList({
         <h2 className="text-xl font-semibold">Avaliações da comunidade</h2>
 
         <p className="text-sm text-muted-foreground">
-          {totalCount}{' '}
-          {totalCount === 1
-            ? 'avaliação publicada'
-            : 'avaliações publicadas'}
+          {totalCount} {totalCount === 1 ? 'avaliação publicada' : 'avaliações publicadas'}
         </p>
       </div>
 
@@ -226,7 +215,7 @@ export function ReviewList({
         </p>
       )}
 
-      {reviews.length === 0 ? (
+      {displayedReviews.length === 0 ? (
         <div className="rounded-xl border border-border bg-card p-6 text-center">
           <p className="font-medium">
             {totalCount === 0
@@ -240,12 +229,11 @@ export function ReviewList({
         </div>
       ) : (
         <div className="space-y-3">
-          {reviews.map((review) => {
+          {displayedReviews.map((review) => {
+            const isOwnReview = review.user_id === currentUserId;
             const author =
               authors[review.user_id] ??
-              (review.user_id === currentUserId
-                ? 'Você'
-                : 'Usuário indisponível');
+              (review.user_id === currentUserId ? 'Você' : 'Usuário indisponível');
 
             const date = formatDate(review.created_at);
 
@@ -264,47 +252,41 @@ export function ReviewList({
                     </div>
 
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">
-                        {author}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="truncate text-sm font-semibold">{author}</p>
+                        {isOwnReview && (
+                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                            Sua avaliação
+                          </span>
+                        )}
+                      </div>
 
-                      {date && (
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {date}
-                        </p>
-                      )}
+                      {date && <p className="mt-0.5 text-xs text-muted-foreground">{date}</p>}
                     </div>
                   </div>
 
-                  <span
-                    aria-label={`Nota ${formatScore(review.score)} de 5`}
-                    className="shrink-0 rounded-lg bg-primary/10 px-3 py-1 text-sm font-semibold text-primary"
-                  >
-                    {formatScore(review.score)} / 5
-                  </span>
+                  <ReviewRating
+                    score={review.score}
+                    className="shrink-0 rounded-lg bg-primary/10 px-3 py-1 text-primary"
+                  />
                 </div>
 
                 <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
                   {review.body?.trim() ? (
-                    <span className="whitespace-pre-wrap">
-                      {review.body}
-                    </span>
+                    <span className="whitespace-pre-wrap">{review.body}</span>
                   ) : (
-                    <span className="italic">
-                      Avaliação sem comentário.
-                    </span>
+                    <span className="italic">Avaliação sem comentário.</span>
                   )}
                 </p>
-
               </article>
             );
           })}
         </div>
       )}
 
-      {reviews.length > 0 && (
+      {displayedReviews.length > 0 && (
         <p className="text-center text-xs text-muted-foreground">
-          Exibindo {reviews.length} de {totalCount} avaliações.
+          Exibindo {displayedReviews.length} de {totalCount} avaliações.
         </p>
       )}
 
