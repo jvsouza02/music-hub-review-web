@@ -1,7 +1,36 @@
 import type { NextConfig } from 'next';
 
+function getConfiguredBasePath(): string {
+  const configuredPath = process.env.APP_BASE_PATH?.trim() ?? '';
+
+  if (!configuredPath || configuredPath === '/') {
+    return '';
+  }
+
+  if (/[?#\\\s]/.test(configuredPath)) {
+    throw new Error('APP_BASE_PATH must be a URL path without query, hash or whitespace.');
+  }
+
+  const segments = configuredPath.split('/').filter(Boolean);
+
+  if (segments.length === 0 || segments.some((segment) => segment === '.' || segment === '..')) {
+    throw new Error('APP_BASE_PATH must contain valid path segments.');
+  }
+
+  if (segments.some((segment) => !/^[A-Za-z0-9._~-]+$/.test(segment))) {
+    throw new Error('APP_BASE_PATH contains unsupported characters.');
+  }
+
+  return `/${segments.join('/')}`;
+}
+
+const appBasePath = getConfiguredBasePath();
+
 const nextConfig: NextConfig = {
-  // basePath: '/musichubreview',
+  basePath: appBasePath,
+  env: {
+    NEXT_PUBLIC_BASE_PATH: appBasePath,
+  },
   poweredByHeader: false,
   reactStrictMode: true,
   images: {

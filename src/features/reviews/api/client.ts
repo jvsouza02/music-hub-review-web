@@ -1,4 +1,5 @@
 import type { ReviewResponse } from '@/lib/api/generated/types.gen';
+import { withBasePath } from '@/lib/app-path';
 
 export type CreateReviewPayload = {
   track_mbid: string;
@@ -72,7 +73,7 @@ export async function createReviewRequest(
 ): Promise<ReviewResponse> {
   const csrfToken = await getCsrfToken();
 
-  const response = await fetch('/api/reviews', {
+  const response = await fetch(withBasePath('/api/reviews'), {
     method: 'POST',
     headers: {
       Accept: 'application/json',
@@ -101,7 +102,7 @@ export async function updateReviewRequest(
   const csrfToken = await getCsrfToken();
 
   const response = await fetch(
-    `/api/reviews/${encodeURIComponent(reviewId)}`,
+    withBasePath(`/api/reviews/${encodeURIComponent(reviewId)}`),
     {
       method: 'PUT',
       headers: {
@@ -131,7 +132,7 @@ export async function deleteReviewRequest(
   const csrfToken = await getCsrfToken();
 
   const response = await fetch(
-    `/api/reviews/${encodeURIComponent(reviewId)}`,
+    withBasePath(`/api/reviews/${encodeURIComponent(reviewId)}`),
     {
       method: 'DELETE',
       headers: {
@@ -163,7 +164,7 @@ export function isCsrfResponse(
 }
 
 export async function getCsrfToken(): Promise<string> {
-  const response = await fetch('/api/auth/csrf', {
+  const response = await fetch(withBasePath('/api/auth/csrf'), {
     method: 'GET',
     headers: {
       Accept: 'application/json',

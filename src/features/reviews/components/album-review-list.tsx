@@ -12,6 +12,7 @@ import type {
 } from '@/features/reviews/types';
 
 import { queryKeys } from '@/lib/query/query-keys';
+import { withBasePath } from '@/lib/app-path';
 
 type AlbumReviewListProps = {
   albumId: string;
@@ -152,7 +153,7 @@ export function AlbumReviewList({
       });
 
       const response = await fetch(
-        `/api/reviews/album/${encodeURIComponent(albumId)}?${searchParams.toString()}`,
+        `${withBasePath(`/api/reviews/album/${encodeURIComponent(albumId)}`)}?${searchParams.toString()}`,
         {
           method: 'GET',
           headers: {

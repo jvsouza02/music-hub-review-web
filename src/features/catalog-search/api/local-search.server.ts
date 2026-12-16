@@ -3,6 +3,7 @@ import 'server-only';
 import type { ZodType } from 'zod';
 
 import { ApiError } from '@/lib/api/api-error';
+import { getApiUrl } from '@/lib/api/server-url';
 
 type LocalSearchOptions<T> = {
   path: string;
@@ -21,13 +22,14 @@ export async function fetchLocalCatalogSearch<T>({
   invalidResponseCode,
   invalidResponseMessage,
 }: LocalSearchOptions<T>): Promise<T> {
-  const baseUrl = process.env.API_BASE_URL;
+  let url: URL;
 
-  if (!baseUrl) {
+  try {
+    url = new URL(getApiUrl(path));
+  } catch {
     throw new ApiError(500, 'API_NOT_CONFIGURED', 'O servidor não está configurado.');
   }
 
-  const url = new URL(path, baseUrl);
   url.searchParams.set('query', query);
 
   const response = await fetch(url, {

@@ -2,6 +2,8 @@ import 'server-only';
 
 import { Buffer } from 'node:buffer';
 
+import { getApiUrl } from '@/lib/api/server-url';
+
 import {
   authUserSchema,
   loginResponseSchema,
@@ -26,26 +28,6 @@ export type AuthTokens = {
   accessTokenExpiresAt: number;
   refreshTokenExpiresAt: number;
 };
-
-function getApiUrl(path: string): string {
-  const baseUrl = process.env.SERVER_INTERNAL_URL;
-
-  if (!baseUrl) {
-    throw new Error('SERVER_INTERNAL_URL is not configured.');
-  }
-
-  const parsedBaseUrl = new URL(baseUrl);
-
-  if (!['http:', 'https:'].includes(parsedBaseUrl.protocol)) {
-    throw new Error('SERVER_INTERNAL_URL must use HTTP or HTTPS.');
-  }
-
-  if (parsedBaseUrl.username || parsedBaseUrl.password) {
-    throw new Error('SERVER_INTERNAL_URL must not contain credentials.');
-  }
-
-  return new URL(path.replace(/^\/+/, ''), `${parsedBaseUrl.origin}/`).toString();
-}
 
 function getJwtExpiration(token: string, expectedType: 'access' | 'refresh'): number {
   const parts = token.split('.');

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { csrfResponseSchema } from '@/features/auth/schemas/auth.schema';
+import { withBasePath } from '@/lib/app-path';
 
 export function useCsrfToken() {
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
@@ -21,7 +22,7 @@ export function useCsrfToken() {
 
     async function loadCsrfToken() {
       try {
-        const response = await fetch('/api/auth/csrf', {
+        const response = await fetch(withBasePath('/api/auth/csrf'), {
           method: 'GET',
           credentials: 'same-origin',
           cache: 'no-store',

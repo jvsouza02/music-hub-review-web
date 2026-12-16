@@ -19,7 +19,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "audit": "pnpm audit --audit-level high",
-    "api:generate": "openapi-ts"
+    "api:generate": "openapi-ts",
+    "e2e:performance": "playwright test --config=playwright.performance.config.ts",
+    "e2e:performance:report": "playwright show-report playwright-performance-report"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

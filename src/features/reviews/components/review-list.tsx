@@ -7,6 +7,7 @@ import { getResponseMessage } from '@/features/reviews/api/client';
 
 import type { ReviewResponse } from '@/lib/api/generated/types.gen';
 import { queryKeys } from '@/lib/query/query-keys';
+import { withBasePath } from '@/lib/app-path';
 
 import type { ReviewListQueryData } from '@/features/reviews/types';
 
@@ -72,7 +73,7 @@ export function ReviewList({
       });
 
       const response = await fetch(
-        `/api/reviews?${searchParams.toString()}`,
+        `${withBasePath('/api/reviews')}?${searchParams.toString()}`,
         {
           method: 'GET',
           headers: {

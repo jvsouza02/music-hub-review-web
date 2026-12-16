@@ -40,6 +40,7 @@ export function AlbumTrackList({ tracks }: AlbumTrackListProps) {
         <li key={track.id}>
           <Link
             href={`/tracks/${track.mbid}`}
+            prefetch={false}
             aria-label={`Ver detalhes e avaliações de ${track.title}`}
             className="flex min-w-0 items-center gap-3 p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:gap-5"
           >

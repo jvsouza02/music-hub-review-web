@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { authMessageSchema } from '@/features/auth/schemas/auth.schema';
+import { withBasePath } from '@/lib/app-path';
 
 type LogoutButtonProps = {
   csrfToken: string;
@@ -21,7 +22,7 @@ export function LogoutButton({ csrfToken, onLoggedOut }: LogoutButtonProps) {
     setError(null);
 
     try {
-      const response = await fetch('/api/auth/logout', {
+      const response = await fetch(withBasePath('/api/auth/logout'), {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',

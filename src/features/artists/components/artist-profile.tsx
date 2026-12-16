@@ -180,6 +180,7 @@ async function ArtistDiscography({
           >
             <Link
               href={`/albums/release-group/${album.release_group_mbid}`}
+              prefetch={false}
               aria-label={`Ver detalhes do álbum ${album.title}`}
               className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >

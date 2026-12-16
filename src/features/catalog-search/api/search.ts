@@ -1,6 +1,7 @@
 import type { ZodType } from 'zod';
 
 import { ApiError } from '@/lib/api/api-error';
+import { withBasePath } from '@/lib/app-path';
 
 type SearchError = {
   code: string;
@@ -32,7 +33,7 @@ export async function fetchCatalogSearch<T>({
 }: CatalogSearchOptions<T>): Promise<T> {
   const params = new URLSearchParams({ query });
 
-  const response = await fetch(`${endpoint}?${params.toString()}`, {
+  const response = await fetch(`${withBasePath(endpoint)}?${params.toString()}`, {
     method: 'GET',
     signal,
     cache: 'no-store',

@@ -26,6 +26,7 @@ export default defineConfig([
     'build/**',
     'coverage/**',
     'playwright-report/**',
+    'playwright-performance-report/**',
     'test-results/**',
     'next-env.d.ts',
   ]),

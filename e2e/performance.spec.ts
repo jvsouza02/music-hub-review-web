@@ -3,6 +3,11 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 const ALBUM_MBID = '5fc127b1-7033-462a-aacd-b76cc3f3a6f3';
+const RELEASE_GROUP_MBID = '20292abb-7023-495b-8081-4b7be106a3b1';
+
+const LCP_BUDGET_MS = 2_500;
+const CLS_BUDGET = 0.1;
+const INTERACTION_BUDGET_MS = 200;
 
 type PerformanceState = {
   lcp: {
@@ -160,14 +165,21 @@ function calculateCLS(
 async function measurePage(
   page: Page,
   route: string,
+  assertContent: (page: Page) => Promise<void>,
 ): Promise<void> {
   await installPerformanceObservers(page);
 
+  const navigationStartedAt = Date.now();
   const response = await page.goto(route, {
-    waitUntil: 'load',
+    waitUntil: 'domcontentloaded',
   });
 
   expect(response?.ok()).toBe(true);
+
+  // A successful document response is not sufficient: wait for the
+  // route's meaningful content before recording the readiness time.
+  await assertContent(page);
+  const contentReadyMs = Date.now() - navigationStartedAt;
 
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -191,6 +203,7 @@ async function measurePage(
 
   const metrics = {
     route,
+    contentReadyMs: Number(contentReadyMs.toFixed(2)),
     lcpMs: Number(state.lcp.startTime.toFixed(2)),
     cls: Number(cls.toFixed(4)),
     lcpElement: state.lcp.elementTag,
@@ -203,23 +216,61 @@ async function measurePage(
     contentType: 'application/json',
   });
 
+  expect(metrics.contentReadyMs).toBeGreaterThan(0);
   expect(metrics.lcpMs).toBeGreaterThan(0);
+  expect(metrics.lcpMs).toBeLessThanOrEqual(LCP_BUDGET_MS);
   expect(metrics.cls).toBeGreaterThanOrEqual(0);
+  expect(metrics.cls).toBeLessThanOrEqual(CLS_BUDGET);
 }
 
 test.describe('Production performance', () => {
   test('measures the homepage', async ({ page }) => {
-    await measurePage(page, '/');
+    await measurePage(page, '/', async (currentPage) => {
+      await expect(
+        currentPage.getByRole('heading', {
+          name: 'Cada álbum tem uma história.',
+        }),
+      ).toBeVisible();
+    });
   });
 
   test('measures the explore page', async ({ page }) => {
-    await measurePage(page, '/explore');
+    await measurePage(page, '/explore', async (currentPage) => {
+      await expect(
+        currentPage.getByRole('searchbox', {
+          name: /artista, álbum ou faixa/i,
+        }),
+      ).toBeVisible();
+    });
   });
 
   test('measures the album details page', async ({ page }) => {
     await measurePage(
       page,
       `/albums/${ALBUM_MBID}`,
+      async (currentPage) => {
+        await expect(
+          currentPage.getByRole('heading', { name: 'Faixas do álbum' }),
+        ).toBeVisible({ timeout: 15_000 });
+        await expect(currentPage.locator('ol li a').first()).toBeVisible({
+          timeout: 15_000,
+        });
+      },
+    );
+  });
+
+  test('measures the album release-group details page', async ({ page }) => {
+    await measurePage(
+      page,
+      `/albums/release-group/${RELEASE_GROUP_MBID}`,
+      async (currentPage) => {
+        await expect(
+          currentPage.getByRole('heading', { name: 'Faixas do álbum' }),
+        ).toBeVisible({ timeout: 15_000 });
+        await expect(currentPage.locator('ol li a').first()).toBeVisible({
+          timeout: 15_000,
+        });
+      },
     );
   });
 
@@ -296,6 +347,14 @@ test.describe('Production performance', () => {
           : null,
       observationThresholdMs: 16,
     };
+
+    expect(result.interactionCount).toBeGreaterThan(0);
+    if (result.longestInteractionMs === null) {
+      throw new Error('Nenhuma interação mensurável foi capturada.');
+    }
+    expect(result.longestInteractionMs).toBeLessThanOrEqual(
+      INTERACTION_BUDGET_MS,
+    );
 
     await test.info().attach('interaction-metrics', {
       body: JSON.stringify(result, null, 2),

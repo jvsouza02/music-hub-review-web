@@ -130,6 +130,22 @@ function createTestEnvironment(initialData: ReviewListQueryData) {
   };
 }
 
+function seedAlbumReviewQueries(queryClient: QueryClient) {
+  const albumQueryKeys = [
+    queryKeys.reviews.byAlbum('7fc127b1-7033-462a-aacd-b76cc3c3a6f5'),
+    queryKeys.reviews.byAlbum('8fc127b1-7033-462a-aacd-b76cc3c3a6f6'),
+  ];
+
+  albumQueryKeys.forEach((queryKey) => {
+    queryClient.setQueryData(queryKey, {
+      pages: [],
+      pageParams: [],
+    });
+  });
+
+  return albumQueryKeys;
+}
+
 describe('Review mutations optimistic rollback', () => {
   beforeEach(() => {
     vi.mocked(createReviewRequest).mockReset();
@@ -357,4 +373,88 @@ describe('Review mutations optimistic rollback', () => {
       ).toEqual(initialData);
     });
   });
+
+  it('invalidates album review caches after creating a review', async () => {
+    const { queryClient, Wrapper } =
+      createTestEnvironment(createInitialData());
+    const albumQueryKeys = seedAlbumReviewQueries(queryClient);
+
+    vi.mocked(createReviewRequest).mockResolvedValue(
+      createReview({
+        id: '7fc127b1-7033-462a-aacd-b76cc3c3a6f5',
+        body: 'New review',
+      }),
+    );
+
+    const { result } = renderHook(
+      () => useCreateReviewMutation(TRACK_ID, USER_ID),
+      { wrapper: Wrapper },
+    );
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        track_mbid: 'a2d5d2f7-3f3c-4e4b-9d2a-8d7b1a2c3d4e',
+        score: 4,
+        body: 'New review',
+      });
+    });
+
+    albumQueryKeys.forEach((queryKey) => {
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    });
+  });
+
+  it('invalidates album review caches after updating a review', async () => {
+    const { queryClient, Wrapper } =
+      createTestEnvironment(createInitialData());
+    const albumQueryKeys = seedAlbumReviewQueries(queryClient);
+
+    vi.mocked(updateReviewRequest).mockResolvedValue(
+      createReview({
+        score: 2,
+        body: 'Updated review',
+      }),
+    );
+
+    const { result } = renderHook(
+      () => useUpdateReviewMutation(TRACK_ID),
+      { wrapper: Wrapper },
+    );
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        reviewId: FIRST_REVIEW_ID,
+        payload: {
+          new_score_value: 2,
+          new_body: 'Updated review',
+        },
+      });
+    });
+
+    albumQueryKeys.forEach((queryKey) => {
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    });
+  });
+
+  it('invalidates album review caches after deleting a review', async () => {
+    const { queryClient, Wrapper } =
+      createTestEnvironment(createInitialData());
+    const albumQueryKeys = seedAlbumReviewQueries(queryClient);
+
+    vi.mocked(deleteReviewRequest).mockResolvedValue(undefined);
+
+    const { result } = renderHook(
+      () => useDeleteReviewMutation(TRACK_ID),
+      { wrapper: Wrapper },
+    );
+
+    await act(async () => {
+      await result.current.mutateAsync(FIRST_REVIEW_ID);
+    });
+
+    albumQueryKeys.forEach((queryKey) => {
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    });
+  });
+
 });

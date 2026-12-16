@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { fetchReviewsByAlbum } from '@/features/reviews/api/server';
-import { fetchPublicUser } from '@/features/users/api/server';
+import { fetchPublicUsers } from '@/features/users/api/server';
 
 import {
   createReviewErrorResponse,
@@ -83,19 +83,10 @@ export async function GET(
       ...new Set(reviews.map((review) => review.user_id)),
     ];
 
-    const authorEntries = await Promise.all(
-      uniqueUserIds.map(async (userId) => {
-        try {
-          const author = await fetchPublicUser(userId);
-
-          return [userId, author] as const;
-        } catch {
-          return [userId, null] as const;
-        }
-      }),
+    const publicUsers = await fetchPublicUsers(uniqueUserIds).catch(() => []);
+    const authors = new Map(
+      publicUsers.map((author) => [author.id, author] as const),
     );
-
-    const authors = new Map(authorEntries);
 
     const items = reviews.map((review) => ({
       review,

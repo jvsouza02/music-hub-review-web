@@ -10,7 +10,7 @@ import { ApiError } from '@/lib/api/api-error';
 
 import { fetchTrackByMbid } from '@/features/tracks/api/server';
 import { fetchReviewsByTrack } from '@/features/reviews/api/server';
-import { fetchPublicUser } from '@/features/users/api/server';
+import { fetchPublicUsers } from '@/features/users/api/server';
 
 import { ReviewForm } from '@/features/reviews/components/review-form';
 import { ReviewList } from '@/features/reviews/components/review-list';
@@ -71,19 +71,10 @@ export default async function TrackDetailsPage({ params }: TrackPageProps) {
 
   const uniqueUserIds = [...new Set(reviews.map((review) => review.user_id))];
 
-  const authorEntries = await Promise.all(
-    uniqueUserIds.map(async (userId) => {
-      try {
-        const user = await fetchPublicUser(userId);
-
-        return [userId, user.username] as const;
-      } catch {
-        return [userId, 'Usuário indisponível'] as const;
-      }
-    }),
+  const publicUsers = await fetchPublicUsers(uniqueUserIds).catch(() => []);
+  const authors = Object.fromEntries(
+    publicUsers.map((user) => [user.id, user.username]),
   );
-
-  const authors = Object.fromEntries(authorEntries);
 
   const duration = formatDuration(track.duration_ms);
 

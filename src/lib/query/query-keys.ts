@@ -70,6 +70,7 @@ export const queryKeys = {
 
   reviews: {
     ...reviews,
+
     byUser: (userId: string, params: PaginationParams = {}) =>
       [
         ...reviews.all,
@@ -80,6 +81,7 @@ export const queryKeys = {
           offset: params.offset ?? 0,
         },
       ] as const,
+
     byTrack: (trackId: string, params: PaginationParams = {}) =>
       [
         ...reviews.all,
@@ -90,6 +92,10 @@ export const queryKeys = {
           offset: params.offset ?? 0,
         },
       ] as const,
+
+    albumLists: () =>
+      [...reviews.all, 'by-album'] as const,
+
     byAlbum: (albumId: string) =>
       [...reviews.all, 'by-album', albumId] as const,
   },

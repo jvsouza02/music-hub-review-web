@@ -1,5 +1,11 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { ArrowDownRight, Compass, Star, Users } from 'lucide-react';
+
+import {
+  RecentCommunityReviews,
+  RecentCommunityReviewsSkeleton,
+} from '@/features/reviews/components/recent-community-reviews';
 
 export default function HomePage() {
   return (
@@ -137,6 +143,10 @@ export default function HomePage() {
           </article>
         </div>
       </section>
+
+      <Suspense fallback={<RecentCommunityReviewsSkeleton />}>
+        <RecentCommunityReviews />
+      </Suspense>
 
       {/* Sobre */}
       <section

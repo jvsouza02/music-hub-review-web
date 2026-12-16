@@ -170,6 +170,7 @@ export function useCreateReviewMutation(
       return Promise.all([
         queryClient.invalidateQueries({ queryKey }),
         invalidateCatalogSearches(queryClient),
+        invalidateAlbumReviewLists(queryClient),
       ]);
     },
   });
@@ -241,6 +242,7 @@ export function useUpdateReviewMutation(trackId: string | null) {
       return Promise.all([
         queryClient.invalidateQueries({ queryKey }),
         invalidateCatalogSearches(queryClient),
+        invalidateAlbumReviewLists(queryClient),
       ]);
     },
   });
@@ -294,7 +296,15 @@ export function useDeleteReviewMutation(trackId: string | null) {
       return Promise.all([
         queryClient.invalidateQueries({ queryKey }),
         invalidateCatalogSearches(queryClient),
+        invalidateAlbumReviewLists(queryClient),
       ]);
     },
+  });
+}
+
+
+function invalidateAlbumReviewLists(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({
+    queryKey: queryKeys.reviews.albumLists(),
   });
 }

@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { createApiError } from '@/lib/api/api-error';
+import { withBasePath } from '@/lib/app-path';
 import { queryKeys } from '@/lib/query/query-keys';
 import {
   artistImagesResponseSchema,
@@ -20,7 +21,7 @@ async function fetchArtistImages(
   mbids: string[],
   signal: AbortSignal,
 ): Promise<ArtistImagesResponse> {
-  const response = await fetch('/api/media/artist-images', {
+  const response = await fetch(withBasePath('/api/media/artist-images'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

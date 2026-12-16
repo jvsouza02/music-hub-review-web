@@ -10,6 +10,7 @@ import type { RegisterInput } from '@/features/auth/schemas/auth.schema';
 import { authMessageSchema, registerInputSchema } from '@/features/auth/schemas/auth.schema';
 
 import { useCsrfToken } from '@/features/auth/hooks/use-csrf-token';
+import { withBasePath } from '@/lib/app-path';
 
 const inputClassName =
   'h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30';
@@ -39,7 +40,7 @@ export function RegisterForm() {
     }
 
     try {
-      const response = await fetch('/api/auth/register', {
+      const response = await fetch(withBasePath('/api/auth/register'), {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',

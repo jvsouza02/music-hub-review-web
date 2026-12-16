@@ -69,7 +69,9 @@ src/proxy.ts             # Nonce CSP e cabeçalhos de segurança
 
 ## Variáveis de ambiente
 
-`FASTAPI_INTERNAL_URL`, `REDIS_URL`, `SESSION_SECRET` e `CSRF_SECRET` são variáveis exclusivamente server-side. Não use o prefixo `NEXT_PUBLIC_` para segredos.
+`API_BASE_URL`, `REDIS_URL`, `SESSION_SECRET` e `CSRF_SECRET` são variáveis exclusivamente server-side. `API_BASE_URL` é a origem interna única do FastAPI, usada pelo cliente OpenAPI e pelo fluxo de autenticação.
+
+`APP_BASE_PATH` é uma configuração de build do Next.js, não um segredo. Use `/musichubreview` quando a aplicação for publicada nesse subcaminho; deixe vazio em uma implantação na raiz. Defina o valor antes de executar `pnpm build` e mantenha-o igual no ambiente que executa `next start`.
 
 Gere segredos independentes com:
 
