@@ -1,8 +1,8 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
-import { ReviewActions } from '@/features/reviews/components/review-actions';
 import { getResponseMessage } from '@/features/reviews/api/client';
 
 import type { ReviewResponse } from '@/lib/api/generated/types.gen';
@@ -16,10 +16,43 @@ type ReviewListProps = {
   reviews: ReviewResponse[];
   authors: Record<string, string>;
   totalCount: number;
+  hasMore: boolean;
   currentUserId: string | null;
 };
 
 const PAGE_SIZE = 20;
+
+
+function parseReviewPage(
+  value: unknown,
+): { items: ReviewResponse[]; hasMore: boolean } | null {
+  if (typeof value !== 'object' || value === null) return null;
+
+  const payload = value as Record<string, unknown>;
+  if (!Array.isArray(payload.items) || typeof payload.hasMore !== 'boolean') {
+    return null;
+  }
+
+  const items = payload.items;
+  const isReview = (item: unknown): item is ReviewResponse => {
+    if (typeof item !== 'object' || item === null) return false;
+    const review = item as Record<string, unknown>;
+
+    return (
+      typeof review.id === 'string' &&
+      typeof review.user_id === 'string' &&
+      typeof review.track_id === 'string' &&
+      typeof review.score === 'number' &&
+      (typeof review.body === 'string' || review.body === null) &&
+      (typeof review.created_at === 'string' || review.created_at === null) &&
+      (typeof review.updated_at === 'string' || review.updated_at === null)
+    );
+  };
+
+  return items.every(isReview)
+    ? { items, hasMore: payload.hasMore }
+    : null;
+}
 
 function formatScore(score: number): string {
   return new Intl.NumberFormat('pt-BR', {
@@ -46,15 +79,19 @@ export function ReviewList({
   reviews: initialReviews,
   authors,
   totalCount: initialTotalCount,
+  hasMore: initialHasMore,
   currentUserId,
 }: ReviewListProps) {
   const queryClient = useQueryClient();
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 
   const queryKey = queryKeys.reviews.byTrack(trackId ?? 'unavailable');
 
   const initialData: ReviewListQueryData = {
     reviews: initialReviews,
     totalCount: initialTotalCount,
+    hasMore: initialHasMore,
   };
 
   const query = useQuery<ReviewListQueryData>({
@@ -94,8 +131,9 @@ export function ReviewList({
       }
 
       const payload: unknown = await response.json();
+      const page = parseReviewPage(payload);
 
-      if (!Array.isArray(payload)) {
+      if (!page) {
         throw new Error('A resposta da lista de avaliações é inválida.');
       }
 
@@ -103,14 +141,71 @@ export function ReviewList({
         queryClient.getQueryData<ReviewListQueryData>(queryKey);
 
       return {
-        reviews: payload as ReviewResponse[],
+        reviews: page.items,
         totalCount: cachedData?.totalCount ?? initialTotalCount,
+        hasMore: page.hasMore,
       };
     },
   });
 
   const reviews = query.data.reviews;
   const totalCount = query.data.totalCount;
+
+  async function handleLoadMore() {
+    if (!trackId || isLoadingMore || !query.data.hasMore) return;
+
+    setIsLoadingMore(true);
+    setLoadMoreError(null);
+
+    try {
+      const searchParams = new URLSearchParams({
+        trackId,
+        limit: String(PAGE_SIZE),
+        offset: String(reviews.length),
+      });
+
+      const response = await fetch(
+        `${withBasePath('/api/reviews')}?${searchParams.toString()}`,
+        {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+      );
+
+      if (!response.ok) {
+        const message = await getResponseMessage(response);
+        throw new Error(message ?? 'Não foi possível carregar mais avaliações.');
+      }
+
+      const page = parseReviewPage(await response.json());
+      if (!page) {
+        throw new Error('A resposta da próxima página é inválida.');
+      }
+
+      queryClient.setQueryData<ReviewListQueryData>(queryKey, (current) => {
+        if (!current) return current;
+
+        const existingIds = new Set(current.reviews.map((review) => review.id));
+        const nextReviews = page.items.filter((review) => !existingIds.has(review.id));
+
+        return {
+          ...current,
+          reviews: [...current.reviews, ...nextReviews],
+          hasMore: page.hasMore,
+        };
+      });
+    } catch (error) {
+      setLoadMoreError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível carregar mais avaliações.',
+      );
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }
 
   return (
     <section className="space-y-5">
@@ -201,24 +296,38 @@ export function ReviewList({
                   )}
                 </p>
 
-                {currentUserId === review.user_id && trackId && (
-                  <ReviewActions
-                    trackId={trackId}
-                    reviewId={review.id}
-                    score={review.score}
-                    body={review.body}
-                  />
-                )}
               </article>
             );
           })}
         </div>
       )}
 
-      {reviews.length > 0 && reviews.length < totalCount && (
+      {reviews.length > 0 && (
         <p className="text-center text-xs text-muted-foreground">
           Exibindo {reviews.length} de {totalCount} avaliações.
         </p>
+      )}
+
+      {query.data.hasMore && (
+        <div className="space-y-2 text-center">
+          {loadMoreError && (
+            <p role="status" className="text-sm text-destructive">
+              {loadMoreError}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleLoadMore()}
+            disabled={isLoadingMore}
+            className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isLoadingMore
+              ? 'Carregando...'
+              : loadMoreError
+                ? 'Tentar novamente'
+                : 'Carregar mais avaliações'}
+          </button>
+        </div>
       )}
     </section>
   );

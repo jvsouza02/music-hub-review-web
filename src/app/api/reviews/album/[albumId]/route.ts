@@ -26,7 +26,7 @@ type AlbumReviewsRouteContext = {
 const albumIdSchema = z.string().uuid();
 
 const paginationSchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(PAGE_SIZE),
+  limit: z.coerce.number().int().min(1).max(99).default(PAGE_SIZE),
   offset: z.coerce.number().int().min(0).default(0),
 });
 
@@ -71,13 +71,15 @@ export async function GET(
   try {
     const { limit, offset } = parsedPagination.data;
 
-    const reviews = await fetchReviewsByAlbum(
+    const fetchedReviews = await fetchReviewsByAlbum(
       parsedAlbumId.data,
       {
-        limit,
+        limit: Math.min(limit + 1, 100),
         offset,
       },
     );
+    const hasMore = fetchedReviews.length > limit;
+    const reviews = fetchedReviews.slice(0, limit);
 
     const uniqueUserIds = [
       ...new Set(reviews.map((review) => review.user_id)),
@@ -96,7 +98,7 @@ export async function GET(
     return NextResponse.json(
       {
         items,
-        hasMore: reviews.length === limit,
+        hasMore,
       },
       {
         headers: NO_STORE_HEADERS,

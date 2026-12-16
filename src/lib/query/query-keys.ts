@@ -93,6 +93,13 @@ export const queryKeys = {
         },
       ] as const,
 
+    mineByTrack: (trackId: string, userId?: string | null) =>
+      userId
+        ? [...reviews.all, 'mine-by-track', trackId, userId] as const
+        : [...reviews.all, 'mine-by-track', trackId] as const,
+
+    recent: () => [...reviews.all, 'recent'] as const,
+
     albumLists: () =>
       [...reviews.all, 'by-album'] as const,
 

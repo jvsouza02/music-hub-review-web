@@ -23,6 +23,7 @@ import {
 type ReviewActionsProps = {
   trackId: string;
   reviewId: string;
+  currentUserId?: string | null;
   score: number;
   body: string | null;
 };
@@ -35,6 +36,7 @@ type Feedback = {
 export function ReviewActions({
   trackId,
   reviewId,
+  currentUserId = null,
   score,
   body,
 }: ReviewActionsProps) {
@@ -44,8 +46,8 @@ export function ReviewActions({
   const [isDeleting, setIsDeleting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
-  const updateMutation = useUpdateReviewMutation(trackId);
-  const deleteMutation = useDeleteReviewMutation(trackId);
+  const updateMutation = useUpdateReviewMutation(trackId, currentUserId);
+  const deleteMutation = useDeleteReviewMutation(trackId, currentUserId);
   const isMutationPending = useReviewMutationsPending(trackId);
 
   const {
@@ -97,7 +99,7 @@ export function ReviewActions({
         reviewId,
         payload: {
           new_score_value: values.new_score_value ?? score,
-          new_body: values.new_body?.trim() ?? '',
+          new_body: values.new_body?.trim() || null,
         },
       });
 

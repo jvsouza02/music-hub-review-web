@@ -22,7 +22,7 @@ const NO_STORE_HEADERS = {
 
 const listReviewsQuerySchema = z.object({
   trackId: z.string().uuid(),
-  limit: z.coerce.number().int().min(1).default(20),
+  limit: z.coerce.number().int().min(1).max(99).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });
 
@@ -44,14 +44,21 @@ export async function GET(request: Request) {
   }
 
   try {
-    const reviews = await fetchReviewsByTrack(parsedParams.data.trackId, {
-      limit: parsedParams.data.limit,
-      offset: parsedParams.data.offset,
+    const { limit, offset, trackId } = parsedParams.data;
+    const reviews = await fetchReviewsByTrack(trackId, {
+      limit: Math.min(limit + 1, 100),
+      offset,
     });
 
-    return NextResponse.json(reviews, {
-      headers: NO_STORE_HEADERS,
-    });
+    return NextResponse.json(
+      {
+        items: reviews.slice(0, limit),
+        hasMore: reviews.length > limit,
+      },
+      {
+        headers: NO_STORE_HEADERS,
+      },
+    );
   } catch (error) {
     return createReviewErrorResponse(error);
   }

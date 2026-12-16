@@ -216,7 +216,7 @@ describe('ReviewActions', () => {
         createResponse(
           createReviewResponse({
             score: 4.5,
-            body: '',
+            body: null,
           }),
         ),
       );
@@ -259,7 +259,7 @@ describe('ReviewActions', () => {
 
     expect(JSON.parse(request.body)).toEqual({
       new_score_value: 4.5,
-      new_body: '',
+      new_body: null,
     });
 
     await waitFor(() => {

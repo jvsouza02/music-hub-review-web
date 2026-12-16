@@ -6,6 +6,9 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { ReviewScoreInput } from '@/features/reviews/components/review-score-input';
+import { ReviewActions } from '@/features/reviews/components/review-actions';
+import { useMyTrackReview } from '@/features/reviews/hooks/use-my-track-review';
+import type { ReviewTrackSummary } from '@/features/reviews/types';
 import { ReviewApiError } from '@/features/reviews/api/client';
 
 import {
@@ -22,15 +25,84 @@ type ReviewFormProps = {
   trackMbid: string;
   trackId: string | null;
   currentUserId: string | null;
+  trackSummary: ReviewTrackSummary;
 };
 
 type Feedback = {
-  type: 'success' | 'error';
+  type: 'error';
   message: string;
   showLoginLink?: boolean;
 };
 
 export function ReviewForm(props: ReviewFormProps) {
+  const myReviewQuery = useMyTrackReview(
+    props.trackId,
+    props.currentUserId,
+  );
+
+  if (props.currentUserId && !props.trackId) {
+    return (
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <h2 className="text-xl font-semibold">Sua avaliação</h2>
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          Não foi possível identificar esta faixa para verificar sua avaliação.
+        </p>
+      </section>
+    );
+  }
+
+  if (props.currentUserId && myReviewQuery.isPending) {
+    return (
+      <section
+        className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6"
+        role="status"
+      >
+        <h2 className="text-xl font-semibold">Sua avaliação</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Verificando se você já avaliou esta faixa...
+        </p>
+      </section>
+    );
+  }
+
+  if (props.currentUserId && myReviewQuery.isError && !myReviewQuery.data) {
+    return (
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <h2 className="text-xl font-semibold">Sua avaliação</h2>
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          Não foi possível verificar se você já avaliou esta faixa. Por segurança, o formulário de criação ficará indisponível até confirmar essa informação.
+        </p>
+        <button
+          type="button"
+          onClick={() => void myReviewQuery.refetch()}
+          className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
+        >
+          Tentar novamente
+        </button>
+      </section>
+    );
+  }
+
+  if (props.currentUserId && myReviewQuery.data) {
+    return (
+      <section className="rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm sm:p-6">
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold">Sua avaliação</h2>
+          <p className="text-sm text-muted-foreground">
+            Você já publicou uma avaliação para esta faixa. É possível editá-la ou excluí-la abaixo.
+          </p>
+        </div>
+        <ReviewActions
+          trackId={props.trackId ?? myReviewQuery.data.track_id}
+          reviewId={myReviewQuery.data.id}
+          currentUserId={props.currentUserId}
+          score={myReviewQuery.data.score}
+          body={myReviewQuery.data.body}
+        />
+      </section>
+    );
+  }
+
   return <ReviewFormFields key={props.trackMbid} {...props} />;
 }
 
@@ -38,6 +110,7 @@ function ReviewFormFields({
   trackMbid,
   trackId,
   currentUserId,
+  trackSummary,
 }: ReviewFormProps) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
@@ -47,7 +120,6 @@ function ReviewFormFields({
     control,
     register,
     handleSubmit,
-    reset,
     formState: { errors, isSubmitting },
   } = useForm<CreateReviewInput>({
     resolver: zodResolver(createReviewSchema),
@@ -64,7 +136,11 @@ function ReviewFormFields({
       name: 'body',
     }) ?? '';
 
-  const createMutation = useCreateReviewMutation(trackId, currentUserId);
+  const createMutation = useCreateReviewMutation(
+    trackId,
+    currentUserId,
+    trackSummary,
+  );
   const isMutationPending = useReviewMutationsPending(trackId);
 
   async function onSubmit(values: CreateReviewInput) {
@@ -77,17 +153,9 @@ function ReviewFormFields({
         body: values.body?.trim() || null,
       });
 
-      setFeedback({
-        type: 'success',
-        message: 'Sua avaliação foi publicada com sucesso!',
-      });
-
-      reset({
-        track_mbid: trackMbid,
-        score: 3,
-        body: '',
-      });
-
+      // The mutation success handler updates the user's private review query,
+      // replacing this form with the edit/delete controls. Refresh the server
+      // page to update aggregate metadata without unmounting on optimistic state.
       router.refresh();
     } catch (error) {
       if (error instanceof ReviewApiError && error.status === 401) {
@@ -202,7 +270,7 @@ function ReviewFormFields({
 
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isMutationPending}
           className="inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSubmitting || isMutationPending
@@ -212,12 +280,8 @@ function ReviewFormFields({
 
         {feedback && (
           <div
-            role={feedback.type === 'error' ? 'alert' : 'status'}
-            className={
-              feedback.type === 'success'
-                ? 'rounded-lg bg-green-500/10 p-3 text-sm text-green-700 dark:text-green-400'
-                : 'rounded-lg bg-destructive/10 p-3 text-sm text-destructive'
-            }
+            role="alert"
+            className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
           >
             <p>{feedback.message}</p>
 

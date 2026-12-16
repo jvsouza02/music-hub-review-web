@@ -32,7 +32,12 @@ import type {
 
 import type { ReviewResponse } from '@/lib/api/generated/types.gen';
 
-import type { ReviewListQueryData } from '@/features/reviews/types';
+import type {
+  AlbumReviewPage,
+  CommunityReviewItem,
+  ReviewListQueryData,
+  ReviewTrackSummary,
+} from '@/features/reviews/types';
 
 import { queryKeys } from '@/lib/query/query-keys';
 
@@ -55,6 +60,20 @@ const USER_ID = '8fc127b1-7033-462a-aacd-b76cc3f3a6f3';
 const FIRST_REVIEW_ID = '5fc127b1-7033-462a-aacd-b76cc3f3a6f3';
 
 const SECOND_REVIEW_ID = '6fc127b1-7033-462a-aacd-b76cc3f3a6f4';
+
+const ALBUM_ID = '7fc127b1-7033-462a-aacd-b76cc3c3a6f5';
+const TRACK_MBID = 'a2d5d2f7-3f3c-4e4b-9d2a-8d7b1a2c3d4e';
+
+const TRACK_SUMMARY: ReviewTrackSummary = {
+  id: TRACK_ID,
+  mbid: TRACK_MBID,
+  title: 'Numb',
+  albumId: ALBUM_ID,
+  albumTitle: 'Meteora',
+  albumMbid: '9fc127b1-7033-462a-aacd-b76cc3f3a6f3',
+  artistName: 'Linkin Park',
+  artistMbid: null,
+};
 
 function createReview(
   overrides: Partial<ReviewResponse> = {},
@@ -130,6 +149,54 @@ function createTestEnvironment(initialData: ReviewListQueryData) {
   };
 }
 
+function createCommunityReview(
+  overrides: Partial<CommunityReviewItem> = {},
+): CommunityReviewItem {
+  return {
+    id: FIRST_REVIEW_ID,
+    score: 4.5,
+    body: 'Original review',
+    created_at: '2026-12-04T12:00:00Z',
+    author: { id: USER_ID, username: 'MusicFan' },
+    track: {
+      id: TRACK_ID,
+      mbid: TRACK_MBID,
+      title: 'Numb',
+      album_title: 'Meteora',
+      album_mbid: TRACK_SUMMARY.albumMbid,
+      artist_name: 'Linkin Park',
+      artist_mbid: null,
+    },
+    ...overrides,
+  };
+}
+
+function seedReviewSurfaces(queryClient: QueryClient) {
+  const albumQueryKey = queryKeys.reviews.byAlbum(ALBUM_ID);
+  const albumData = {
+    pages: [
+      {
+        items: [
+          {
+            review: createReview(),
+            author: { id: USER_ID, username: 'MusicFan' },
+          },
+        ],
+        hasMore: false,
+        totalCount: 1,
+      } satisfies AlbumReviewPage,
+    ],
+    pageParams: [0],
+  };
+  const recentData = [createCommunityReview()];
+
+  queryClient.setQueryData(albumQueryKey, albumData);
+  queryClient.setQueryData(queryKeys.reviews.recent(), recentData);
+  queryClient.setQueryData(queryKeys.reviews.mineByTrack(TRACK_ID), createReview());
+
+  return { albumQueryKey, albumData, recentData };
+}
+
 function seedAlbumReviewQueries(queryClient: QueryClient) {
   const albumQueryKeys = [
     queryKeys.reviews.byAlbum('7fc127b1-7033-462a-aacd-b76cc3c3a6f5'),
@@ -158,6 +225,8 @@ describe('Review mutations optimistic rollback', () => {
 
     const { queryClient, queryKey, Wrapper } =
       createTestEnvironment(initialData);
+    const mineQueryKey = queryKeys.reviews.mineByTrack(TRACK_ID, USER_ID);
+    queryClient.setQueryData<ReviewResponse | null>(mineQueryKey, null);
 
     const deferred = createDeferred<ReviewResponse>();
 
@@ -193,6 +262,7 @@ describe('Review mutations optimistic rollback', () => {
       expect(cachedData?.reviews[0].id).toMatch(/^optimistic-/);
       expect(cachedData?.reviews[0].score).toBe(4);
       expect(cachedData?.reviews[0].body).toBe('New review');
+      expect(queryClient.getQueryData<ReviewResponse | null>(mineQueryKey)).toBeNull();
     });
 
     const error = new Error('Simulated creation failure');
@@ -210,6 +280,7 @@ describe('Review mutations optimistic rollback', () => {
       expect(
         queryClient.getQueryData<ReviewListQueryData>(queryKey),
       ).toEqual(initialData);
+      expect(queryClient.getQueryData(mineQueryKey)).toBeNull();
     });
   });
 
@@ -246,6 +317,12 @@ describe('Review mutations optimistic rollback', () => {
         body: 'New review',
       });
     });
+
+    expect(
+      queryClient.getQueryData<ReviewResponse | null>(
+        queryKeys.reviews.mineByTrack(TRACK_ID, USER_ID),
+      )?.body,
+    ).toBe('New review');
 
     searchKeys.forEach((searchKey) => {
       expect(queryClient.getQueryState(searchKey)?.isInvalidated).toBe(true);
@@ -440,6 +517,8 @@ describe('Review mutations optimistic rollback', () => {
     const { queryClient, Wrapper } =
       createTestEnvironment(createInitialData());
     const albumQueryKeys = seedAlbumReviewQueries(queryClient);
+    const mineQueryKey = queryKeys.reviews.mineByTrack(TRACK_ID);
+    queryClient.setQueryData(mineQueryKey, createReview());
 
     vi.mocked(deleteReviewRequest).mockResolvedValue(undefined);
 
@@ -455,6 +534,132 @@ describe('Review mutations optimistic rollback', () => {
     albumQueryKeys.forEach((queryKey) => {
       expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
     });
+    expect(queryClient.getQueryData(mineQueryKey)).toBeNull();
   });
 
+  it('optimistically updates album, recent and personal-review caches and rolls them back on failure', async () => {
+    const initialTrackData = createInitialData();
+    const { queryClient, Wrapper } = createTestEnvironment(initialTrackData);
+    const { albumQueryKey, albumData, recentData } = seedReviewSurfaces(queryClient);
+    const mineQueryKey = queryKeys.reviews.mineByTrack(TRACK_ID);
+    const deferred = createDeferred<ReviewResponse>();
+    vi.mocked(updateReviewRequest).mockReturnValue(deferred.promise);
+
+    const { result } = renderHook(
+      () => useUpdateReviewMutation(TRACK_ID),
+      { wrapper: Wrapper },
+    );
+
+    let mutationPromise!: Promise<ReviewResponse>;
+    act(() => {
+      mutationPromise = result.current.mutateAsync({
+        reviewId: FIRST_REVIEW_ID,
+        payload: { new_body: null },
+      });
+    });
+
+    await waitFor(() => {
+      const albumCache = queryClient.getQueryData<{
+        pages: AlbumReviewPage[];
+        pageParams: unknown[];
+      }>(albumQueryKey);
+      const recentCache = queryClient.getQueryData<CommunityReviewItem[]>(
+        queryKeys.reviews.recent(),
+      );
+
+      expect(albumCache?.pages[0].items[0].review.body).toBeNull();
+      expect(recentCache?.[0].body).toBeNull();
+      expect(
+        queryClient.getQueryData<ReviewResponse | null>(mineQueryKey)?.body,
+      ).toBeNull();
+    });
+
+    deferred.reject(new Error('Update failed'));
+    await expect(mutationPromise).rejects.toThrow('Update failed');
+
+    expect(queryClient.getQueryData(albumQueryKey)).toEqual(albumData);
+    expect(queryClient.getQueryData(queryKeys.reviews.recent())).toEqual(recentData);
+    expect(queryClient.getQueryData(queryKeys.reviews.byTrack(TRACK_ID))).toEqual(initialTrackData);
+    expect(queryClient.getQueryData<ReviewResponse | null>(mineQueryKey)).toEqual(createReview());
+  });
+
+  it('optimistically inserts a review into public caches and rolls them back on failure', async () => {
+    const { queryClient, Wrapper } = createTestEnvironment(createInitialData());
+    const { albumQueryKey, albumData, recentData } = seedReviewSurfaces(queryClient);
+    const mineQueryKey = queryKeys.reviews.mineByTrack(TRACK_ID, USER_ID);
+    queryClient.setQueryData<ReviewResponse | null>(mineQueryKey, null);
+    const deferred = createDeferred<ReviewResponse>();
+    vi.mocked(createReviewRequest).mockReturnValue(deferred.promise);
+
+    const { result } = renderHook(
+      () => useCreateReviewMutation(TRACK_ID, USER_ID, TRACK_SUMMARY),
+      { wrapper: Wrapper },
+    );
+
+    let mutationPromise!: Promise<ReviewResponse>;
+    act(() => {
+      mutationPromise = result.current.mutateAsync({
+        track_mbid: TRACK_MBID,
+        score: 4,
+        body: 'Optimistic new review',
+      });
+    });
+
+    await waitFor(() => {
+      const albumCache = queryClient.getQueryData<{
+        pages: AlbumReviewPage[];
+        pageParams: unknown[];
+      }>(albumQueryKey);
+      const recentCache = queryClient.getQueryData<CommunityReviewItem[]>(
+        queryKeys.reviews.recent(),
+      );
+
+      expect(albumCache?.pages[0].items[0].review.id).toMatch(/^optimistic-/);
+      expect(recentCache?.[0].id).toMatch(/^optimistic-/);
+      expect(queryClient.getQueryData<ReviewResponse | null>(mineQueryKey)).toBeNull();
+    });
+
+    deferred.reject(new Error('Create failed'));
+    await expect(mutationPromise).rejects.toThrow('Create failed');
+
+    expect(queryClient.getQueryData(albumQueryKey)).toEqual(albumData);
+    expect(queryClient.getQueryData(queryKeys.reviews.recent())).toEqual(recentData);
+    expect(queryClient.getQueryData<ReviewResponse | null>(mineQueryKey)).toBeNull();
+  });
+
+  it('optimistically removes a review from album, recent and personal caches and rolls back on failure', async () => {
+    const { queryClient, Wrapper } = createTestEnvironment(createInitialData());
+    const { albumQueryKey, albumData, recentData } = seedReviewSurfaces(queryClient);
+    const mineQueryKey = queryKeys.reviews.mineByTrack(TRACK_ID);
+    const deferred = createDeferred<void>();
+    vi.mocked(deleteReviewRequest).mockReturnValue(deferred.promise);
+
+    const { result } = renderHook(
+      () => useDeleteReviewMutation(TRACK_ID),
+      { wrapper: Wrapper },
+    );
+
+    let mutationPromise!: Promise<void>;
+    act(() => {
+      mutationPromise = result.current.mutateAsync(FIRST_REVIEW_ID);
+    });
+
+    await waitFor(() => {
+      expect(
+        queryClient.getQueryData<{ pages: AlbumReviewPage[] }>(albumQueryKey)
+          ?.pages[0].items,
+      ).toHaveLength(0);
+      expect(
+        queryClient.getQueryData<CommunityReviewItem[]>(queryKeys.reviews.recent()),
+      ).toHaveLength(0);
+      expect(queryClient.getQueryData<ReviewResponse | null>(mineQueryKey)).toEqual(createReview());
+    });
+
+    deferred.reject(new Error('Delete failed'));
+    await expect(mutationPromise).rejects.toThrow('Delete failed');
+
+    expect(queryClient.getQueryData(albumQueryKey)).toEqual(albumData);
+    expect(queryClient.getQueryData(queryKeys.reviews.recent())).toEqual(recentData);
+    expect(queryClient.getQueryData<ReviewResponse | null>(mineQueryKey)).toEqual(createReview());
+  });
 });

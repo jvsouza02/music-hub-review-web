@@ -41,6 +41,15 @@ describe('createReviewSchema', () => {
     }
   });
 
+  it('rejects a track identifier that is not a UUID', () => {
+    const result = createReviewSchema.safeParse({
+      ...validCreateReview,
+      track_mbid: 'not-a-uuid-with-36-characters-long',
+    });
+
+    expect(result.success).toBe(false);
+  });
+
   it('accepts review text with 5000 characters', () => {
     const result = createReviewSchema.safeParse({
       ...validCreateReview,
@@ -61,6 +70,17 @@ describe('createReviewSchema', () => {
 });
 
 describe('updateReviewSchema', () => {
+  it('rejects an empty update payload', () => {
+    expect(updateReviewSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('accepts null to explicitly clear the review body', () => {
+    expect(updateReviewSchema.safeParse({ new_body: null }).success).toBe(true);
+  });
+
+  it('rejects a null score because score is not a clearable field', () => {
+    expect(updateReviewSchema.safeParse({ new_score_value: null }).success).toBe(false);
+  });
   it('accepts a zero score', () => {
     const result = updateReviewSchema.safeParse({
       new_score_value: 0,

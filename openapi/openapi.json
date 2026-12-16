@@ -1697,6 +1697,62 @@
           }
         }
       }
+    },
+    "/api/v1/reviews/track/{track_id}/mine": {
+      "get": {
+        "tags": [
+          "Review"
+        ],
+        "summary": "Get My Review By Track",
+        "operationId": "getMyReviewByTrack",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Track Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ReviewResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response GetMyReviewByTrack"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2255,8 +2311,7 @@
         "properties": {
           "track_mbid": {
             "type": "string",
-            "maxLength": 36,
-            "minLength": 36,
+            "format": "uuid",
             "title": "Track Mbid"
           },
           "score": {
@@ -2276,7 +2331,8 @@
                 "type": "null"
               }
             ],
-            "title": "Body"
+            "title": "Body",
+            "default": null
           }
         },
         "type": "object",
@@ -2358,18 +2414,12 @@
       "ReviewUpdateRequest": {
         "properties": {
           "new_score_value": {
-            "anyOf": [
-              {
-                "type": "number",
-                "multipleOf": 0.5,
-                "maximum": 5.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "New Score Value"
+            "type": "number",
+            "multipleOf": 0.5,
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "New Score Value",
+            "default": null
           },
           "new_body": {
             "anyOf": [
@@ -2381,7 +2431,8 @@
                 "type": "null"
               }
             ],
-            "title": "New Body"
+            "title": "New Body",
+            "default": null
           }
         },
         "type": "object",

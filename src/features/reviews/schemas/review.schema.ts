@@ -4,7 +4,7 @@ const reviewScoreSchema = z.number().min(0).max(5).multipleOf(0.5);
 
 export const createReviewSchema = z
   .object({
-    track_mbid: z.string().length(36),
+    track_mbid: z.string().uuid(),
     score: reviewScoreSchema,
     body: z.string().max(5000).nullable().optional(),
   })
@@ -12,10 +12,15 @@ export const createReviewSchema = z
 
 export const updateReviewSchema = z
   .object({
-    new_score_value: reviewScoreSchema.nullable().optional(),
+    new_score_value: reviewScoreSchema.optional(),
     new_body: z.string().max(5000).nullable().optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (data) =>
+      data.new_score_value !== undefined || data.new_body !== undefined,
+    { message: 'Informe ao menos um campo para atualizar a avaliação.' },
+  );
 
 export const reviewIdSchema = z.string().uuid();
 

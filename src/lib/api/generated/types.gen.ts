@@ -383,7 +383,7 @@ export type ReviewUpdateRequest = {
   /**
    * New Score Value
    */
-  new_score_value?: number | null;
+  new_score_value?: number;
   /**
    * New Body
    */

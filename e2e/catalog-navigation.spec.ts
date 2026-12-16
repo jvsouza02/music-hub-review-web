@@ -30,45 +30,8 @@ test('navigates from catalog search to an artist, album and track', async ({ pag
     }
   });
 
-  page.on('framenavigated', (frame) => {
-    if (frame === page.mainFrame()) {
-      console.log(`[MAIN FRAME NAVIGATION] ${frame.url()}`);
-    }
-  });
-
   const albumPrefetchRequests: string[] = [];
   const trackPrefetchRequests: string[] = [];
-
-  // Temporary diagnostics for Next.js navigation requests.
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-
-    const isNavigationRequest =
-      url.searchParams.has('_rsc') ||
-      /^\/artists\/[^/]+\/?$/.test(url.pathname) ||
-      url.pathname.includes('/api/media/artist-images');
-
-    if (isNavigationRequest) {
-      console.log(
-        `[NAV REQUEST] ${request.method()} ${url.pathname}${url.search}`,
-      );
-    }
-  });
-
-  page.on('response', (response) => {
-    const url = new URL(response.url());
-
-    const isNavigationResponse =
-      url.searchParams.has('_rsc') ||
-      /^\/artists\/[^/]+\/?$/.test(url.pathname) ||
-      url.pathname.includes('/api/media/artist-images');
-
-    if (isNavigationResponse) {
-      console.log(
-        `[NAV RESPONSE] ${response.status()} ${response.request().method()} ${url.pathname}${url.search}`,
-      );
-    }
-  });
 
   page.on('request', (request) => {
     const requestUrl = new URL(request.url());
@@ -89,8 +52,6 @@ test('navigates from catalog search to an artist, album and track', async ({ pag
   // Keep this E2E deterministic when MusicBrainz is unavailable.
   // Local catalog search endpoints (/search/local) remain real.
   await page.route('**/api/catalog/**/search?*', async (route) => {
-    console.log(`[MOCK CATALOG SEARCH] ${route.request().url()}`);
-
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -112,37 +73,6 @@ test('navigates from catalog search to an artist, album and track', async ({ pag
     `a[href="/artists/${ARTIST_MBID}"]`,
   );
   await expect(artistLink).toBeVisible({ timeout: 20_000 });
-
-  const artistLinkDetails = await artistLink.evaluate((element) => {
-    const anchor = element as HTMLAnchorElement;
-
-    anchor.ownerDocument.addEventListener(
-      'click',
-      (event) => {
-        const target = event.target;
-
-        if (!(target instanceof Element) || target.closest('a') !== anchor) {
-          return;
-        }
-
-        window.setTimeout(() => {
-          console.info(
-            `[ARTIST CLICK] defaultPrevented=${event.defaultPrevented}; href=${anchor.href}`,
-          );
-        }, 0);
-      },
-      { once: true },
-    );
-
-    return {
-      outerHTML: anchor.outerHTML,
-      href: anchor.href,
-      target: anchor.target || null,
-      ariaDisabled: anchor.getAttribute('aria-disabled'),
-    };
-  });
-
-  console.log(`[ARTIST LINK] ${JSON.stringify(artistLinkDetails)}`);
 
   await artistLink.click();
 

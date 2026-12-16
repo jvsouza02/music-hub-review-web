@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { z } from 'zod';
+import type { CommunityReviewItem } from '@/features/reviews/types';
 
 import { createApiError } from '@/lib/api/api-error';
 import { getApiUrl } from '@/lib/api/server-url';
@@ -29,8 +30,6 @@ const communityReviewSchema = z.object({
 
 const communityReviewsSchema = z.array(communityReviewSchema);
 
-export type CommunityReviewItem = z.infer<typeof communityReviewSchema>;
-
 export async function fetchRecentCommunityReviews(
   limit = 6,
 ): Promise<CommunityReviewItem[]> {
@@ -43,7 +42,7 @@ export async function fetchRecentCommunityReviews(
   const response = await fetch(url, {
     method: 'GET',
     headers: { Accept: 'application/json' },
-    next: { revalidate: 30 },
+    cache: 'no-store',
     signal: AbortSignal.timeout(6_000),
   });
 
@@ -59,5 +58,5 @@ export async function fetchRecentCommunityReviews(
     throw new Error('O servidor retornou avaliações recentes em formato inválido.');
   }
 
-  return parsed.data;
+  return parsed.data as CommunityReviewItem[];
 }

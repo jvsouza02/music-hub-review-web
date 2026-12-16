@@ -31,7 +31,8 @@ function isAlbumReviewPage(value: unknown): value is AlbumReviewPage {
 
   if (
     !Array.isArray(payload.items) ||
-    typeof payload.hasMore !== 'boolean'
+    typeof payload.hasMore !== 'boolean' ||
+    (payload.totalCount !== undefined && typeof payload.totalCount !== 'number')
   ) {
     return false;
   }
@@ -181,7 +182,10 @@ export function AlbumReviewList({
         );
       }
 
-      return payload;
+      return {
+        ...payload,
+        totalCount,
+      };
     },
 
     getNextPageParam: (lastPage, _allPages, lastPageParam) =>
@@ -196,7 +200,8 @@ export function AlbumReviewList({
     tracks.map((track) => [track.id, track]),
   );
 
-  const displayedCount = Math.max(totalCount, items.length);
+  const cachedTotalCount = query.data?.pages[0]?.totalCount ?? totalCount;
+  const displayedCount = Math.max(cachedTotalCount, items.length);
 
   return (
     <section

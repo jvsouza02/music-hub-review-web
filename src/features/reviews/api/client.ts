@@ -1,4 +1,5 @@
 import type { ReviewResponse } from '@/lib/api/generated/types.gen';
+import type { CommunityReviewItem } from '@/features/reviews/types';
 import { withBasePath } from '@/lib/app-path';
 
 export type CreateReviewPayload = {
@@ -8,8 +9,8 @@ export type CreateReviewPayload = {
 };
 
 export type UpdateReviewPayload = {
-  new_score_value: number;
-  new_body: string;
+  new_score_value?: number;
+  new_body?: string | null;
 };
 
 export class ReviewApiError extends Error {
@@ -63,6 +64,99 @@ async function parseReviewResponse(
 
   if (!isReviewResponse(payload)) {
     throw new Error('O servidor retornou uma avaliação em formato inválido.');
+  }
+
+  return payload;
+}
+
+function isCommunityReviewItem(value: unknown): value is CommunityReviewItem {
+  if (typeof value !== 'object' || value === null) return false;
+
+  const item = value as Record<string, unknown>;
+  const author = item.author;
+  const track = item.track;
+
+  if (
+    typeof item.id !== 'string' ||
+    typeof item.score !== 'number' ||
+    !(item.body === null || typeof item.body === 'string') ||
+    typeof item.created_at !== 'string' ||
+    !(author === null || typeof author === 'object') ||
+    typeof track !== 'object' || track === null
+  ) {
+    return false;
+  }
+
+  const trackData = track as Record<string, unknown>;
+  const validAuthor = author === null || (
+    typeof (author as Record<string, unknown>).id === 'string' &&
+    typeof (author as Record<string, unknown>).username === 'string'
+  );
+
+  return validAuthor &&
+    typeof trackData.id === 'string' &&
+    typeof trackData.mbid === 'string' &&
+    typeof trackData.title === 'string' &&
+    (trackData.album_title === null || typeof trackData.album_title === 'string') &&
+    (trackData.album_mbid === null || typeof trackData.album_mbid === 'string') &&
+    (trackData.artist_name === null || typeof trackData.artist_name === 'string') &&
+    (trackData.artist_mbid === null || typeof trackData.artist_mbid === 'string');
+}
+
+export async function getMyTrackReviewRequest(
+  trackId: string,
+): Promise<ReviewResponse | null> {
+  const response = await fetch(
+    withBasePath(`/api/reviews/track/${encodeURIComponent(trackId)}/mine`),
+    {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      credentials: 'same-origin',
+    },
+  );
+
+  if (!response.ok) {
+    await throwReviewApiError(
+      response,
+      `Não foi possível verificar sua avaliação (HTTP ${response.status}).`,
+    );
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error('O servidor retornou sua avaliação em formato inválido.');
+  }
+
+  if (payload === null) return null;
+  if (!isReviewResponse(payload)) {
+    throw new Error('O servidor retornou sua avaliação em formato inválido.');
+  }
+
+  return payload;
+}
+
+export async function fetchRecentCommunityReviewsRequest(): Promise<CommunityReviewItem[]> {
+  const response = await fetch(withBasePath('/api/reviews/recent'), {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+    credentials: 'same-origin',
+  });
+
+  if (!response.ok) {
+    await throwReviewApiError(
+      response,
+      `Não foi possível carregar as avaliações recentes (HTTP ${response.status}).`,
+    );
+  }
+
+  const payload: unknown = await response.json().catch(() => null);
+
+  if (!Array.isArray(payload) || !payload.every(isCommunityReviewItem)) {
+    throw new Error('O servidor retornou avaliações recentes em formato inválido.');
   }
 
   return payload;

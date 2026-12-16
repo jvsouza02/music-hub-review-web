@@ -62,12 +62,15 @@ export default async function TrackDetailsPage({ params }: TrackPageProps) {
 
   const reviewCount = track.review_count ?? 0;
 
-  const [reviews, currentUser] = await Promise.all([
+  const [reviewRows, currentUser] = await Promise.all([
     track.id
-      ? fetchReviewsByTrack(track.id)
+      ? fetchReviewsByTrack(track.id, { limit: 21, offset: 0 })
       : Promise.resolve([]),
     getCurrentUser().catch(() => null),
   ]);
+
+  const hasMoreReviews = reviewRows.length > 20;
+  const reviews = reviewRows.slice(0, 20);
 
   const uniqueUserIds = [...new Set(reviews.map((review) => review.user_id))];
 
@@ -142,6 +145,7 @@ export default async function TrackDetailsPage({ params }: TrackPageProps) {
           reviews={reviews}
           authors={authors}
           totalCount={reviewCount}
+          hasMore={hasMoreReviews}
           currentUserId={currentUser?.id ?? null}
         />
 
@@ -151,6 +155,16 @@ export default async function TrackDetailsPage({ params }: TrackPageProps) {
               trackMbid={track.mbid}
               trackId={track.id ?? null}
               currentUserId={currentUser?.id ?? null}
+              trackSummary={{
+                id: track.id ?? '',
+                mbid: track.mbid,
+                title: track.title,
+                albumId: track.album_id ?? null,
+                albumTitle: track.album_title ?? null,
+                albumMbid: track.album_mbid,
+                artistName: track.artist_name,
+                artistMbid: null,
+              }}
             />
           </div>
         </aside>
