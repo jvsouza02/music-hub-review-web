@@ -246,7 +246,7 @@ export async function deleteReviewRequest(
   }
 }
 
-export function isCsrfResponse(
+function isCsrfResponse(
   value: unknown,
 ): value is { csrfToken: string } {
   return (
@@ -257,7 +257,7 @@ export function isCsrfResponse(
   );
 }
 
-export async function getCsrfToken(): Promise<string> {
+async function getCsrfToken(): Promise<string> {
   const response = await fetch(withBasePath('/api/auth/csrf'), {
     method: 'GET',
     headers: {

@@ -24,9 +24,7 @@ test('navigates from catalog search to an artist, album and track', async ({ pag
 
   page.on('response', (response) => {
     if (response.status() >= 400) {
-      console.error(
-        `[HTTP ERROR] ${response.status()} ${response.url()}`,
-      );
+      console.error(`[HTTP ERROR] ${response.status()} ${response.url()}`);
     }
   });
 
@@ -69,24 +67,15 @@ test('navigates from catalog search to an artist, album and track', async ({ pag
 
   // Select the canonical artist by MBID; the catalog can contain
   // multiple artists with the same display name.
-  const artistLink = page.locator(
-    `a[href="/artists/${ARTIST_MBID}"]`,
-  );
+  const artistLink = page.locator(`a[href="/artists/${ARTIST_MBID}"]`);
   await expect(artistLink).toBeVisible({ timeout: 20_000 });
 
   await artistLink.click();
 
-  await expect(page).toHaveURL(
-    new RegExp(`/artists/${ARTIST_MBID}$`),
-    { timeout: 20_000 },
-  );
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Linkin Park' }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/artists/${ARTIST_MBID}$`), { timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Linkin Park' })).toBeVisible();
 
-  const albumLink = page.locator(
-    `a[href$="/albums/release-group/${ALBUM_RELEASE_GROUP_MBID}"]`,
-  );
+  const albumLink = page.locator(`a[href$="/albums/release-group/${ALBUM_RELEASE_GROUP_MBID}"]`);
   await expect(albumLink).toBeVisible({ timeout: 20_000 });
 
   const albumAccessibleName = await albumLink.getAttribute('aria-label');
@@ -98,28 +87,22 @@ test('navigates from catalog search to an artist, album and track', async ({ pag
   expect(albumPrefetchRequests).toEqual([]);
 
   await albumLink.click();
-  await expect(page).toHaveURL(
-    new RegExp(`/albums/release-group/${ALBUM_RELEASE_GROUP_MBID}$`),
-    { timeout: 20_000 },
-  );
-  await expect(
-    page.getByRole('heading', { level: 1, name: albumTitle }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Faixas do álbum' }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/albums/release-group/${ALBUM_RELEASE_GROUP_MBID}$`), {
+    timeout: 20_000,
+  });
+  await expect(page.getByRole('heading', { level: 1, name: albumTitle })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Faixas do álbum' })).toBeVisible();
 
-  const firstTrackLink = page.getByRole('link', {
-    name: /^Ver detalhes e avaliações de .+$/,
-  }).first();
+  const firstTrackLink = page
+    .getByRole('link', {
+      name: /^Ver detalhes e avaliações de .+$/,
+    })
+    .first();
   await expect(firstTrackLink).toBeVisible({ timeout: 20_000 });
 
   const trackAccessibleName = await firstTrackLink.getAttribute('aria-label');
   expect(trackAccessibleName).toMatch(/^Ver detalhes e avaliações de .+/);
-  const trackTitle = trackAccessibleName!.replace(
-    'Ver detalhes e avaliações de ',
-    '',
-  );
+  const trackTitle = trackAccessibleName!.replace('Ver detalhes e avaliações de ', '');
   const trackHref = await firstTrackLink.getAttribute('href');
   expect(trackHref).toMatch(/^\/tracks\/[0-9a-f-]{36}$/i);
 
@@ -130,11 +113,6 @@ test('navigates from catalog search to an artist, album and track', async ({ pag
 
   await firstTrackLink.click();
 
-  await expect(page).toHaveURL(
-    new RegExp(`/tracks/${trackMbid}$`),
-    { timeout: 20_000 },
-  );
-  await expect(
-    page.getByRole('heading', { level: 1, name: trackTitle }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/tracks/${trackMbid}$`), { timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: trackTitle })).toBeVisible();
 });

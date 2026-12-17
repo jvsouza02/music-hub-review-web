@@ -27,6 +27,9 @@ function getConfiguredBasePath(): string {
 const appBasePath = getConfiguredBasePath();
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    root: process.cwd(),
+  },
   basePath: appBasePath,
   env: {
     NEXT_PUBLIC_BASE_PATH: appBasePath,

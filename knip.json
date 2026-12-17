@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreFiles": ["src/lib/api/generated/index.ts"],
+  "ignoreIssues": {
+    "src/lib/api/generated/**": ["exports", "types"],
+    "src/lib/security/headers.ts": ["exports"],
+    "src/features/reviews/types.ts": ["types"]
+  }
+}

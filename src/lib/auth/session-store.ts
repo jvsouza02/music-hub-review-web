@@ -27,8 +27,6 @@ const serverSessionSchema = z.object({
   csrfToken: z.string().length(43),
 });
 
-export type SessionUser = z.infer<typeof sessionUserSchema>;
-
 export type ServerSession = z.infer<typeof serverSessionSchema>;
 
 const CREATE_SESSION_SCRIPT = `

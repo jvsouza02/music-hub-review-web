@@ -1,7 +1,6 @@
 import 'server-only';
 
 import {
-  getAlbumById,
   getAlbumByMbid,
   getAlbumByReleaseGroup,
   listAlbums,
@@ -13,16 +12,6 @@ import type { PaginationParams } from '@/lib/api/pagination';
 
 import { normalizePagination } from '@/lib/api/pagination';
 import { unwrapApiResult } from '@/lib/api/unwrap';
-
-export async function fetchAlbumById(albumId: string) {
-  const result = await getAlbumById({
-    path: {
-      album_id: albumId,
-    },
-  });
-
-  return unwrapApiResult(result);
-}
 
 export async function fetchAlbumByMbid(albumMbid: string) {
   const result = await getAlbumByMbid({

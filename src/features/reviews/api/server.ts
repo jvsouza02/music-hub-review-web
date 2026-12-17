@@ -3,10 +3,8 @@ import 'server-only';
 import {
   createReview,
   deleteReview,
-  getReviewById,
   listReviewsByAlbum,
   listReviewsByTrack,
-  listReviewsByUser,
   updateReview,
 } from '@/lib/api/generated/sdk.gen';
 
@@ -28,30 +26,6 @@ import {
   unwrapApiResult,
   unwrapApiVoid,
 } from '@/lib/api/unwrap';
-
-export async function fetchReviewById(reviewId: string) {
-  const result = await getReviewById({
-    path: {
-      review_id: reviewId,
-    },
-  });
-
-  return unwrapApiResult(result);
-}
-
-export async function fetchReviewsByUser(
-  userId: string,
-  params: PaginationParams = {},
-) {
-  const result = await listReviewsByUser({
-    path: {
-      user_id: userId,
-    },
-    query: normalizePagination(params),
-  });
-
-  return unwrapApiResult(result);
-}
 
 export async function fetchReviewsByTrack(
   trackId: string,

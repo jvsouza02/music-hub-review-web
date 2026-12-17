@@ -4,7 +4,7 @@ import type { ArtistSearchResult as ApiArtistSearchResult } from '@/lib/api/gene
 
 export const artistSearchQuerySchema = z.string().trim().min(1);
 
-export const artistSearchResultSchema: z.ZodType<ApiArtistSearchResult> = z.object({
+const artistSearchResultSchema: z.ZodType<ApiArtistSearchResult> = z.object({
   mbid: z.string().uuid(),
   name: z.string(),
   disambiguation: z.string().nullable().optional(),
@@ -21,4 +21,3 @@ export const artistSearchErrorSchema = z.object({
 });
 
 export type ArtistSearchItem = z.infer<typeof artistSearchResultSchema>;
-export type ArtistSearchError = z.infer<typeof artistSearchErrorSchema>;

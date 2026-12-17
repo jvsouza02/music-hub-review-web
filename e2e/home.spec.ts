@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 test('home page renders with the expected security headers', async ({ page }) => {
-  const response = await page.goto('/');
+  const response = await page.goto('/', { waitUntil: 'domcontentloaded' });
 
   expect(response?.ok()).toBe(true);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(

@@ -4,7 +4,7 @@ import type { AlbumSearchResult as ApiAlbumSearchResult } from '@/lib/api/genera
 
 export const albumSearchQuerySchema = z.string().trim().min(1);
 
-export const albumSearchResultSchema: z.ZodType<ApiAlbumSearchResult> = z.object({
+const albumSearchResultSchema: z.ZodType<ApiAlbumSearchResult> = z.object({
   mbid: z.string().uuid(),
   title: z.string(),
   artist_name: z.string().nullable().optional(),
@@ -23,4 +23,3 @@ export const albumSearchErrorSchema = z.object({
 });
 
 export type AlbumSearchItem = z.infer<typeof albumSearchResultSchema>;
-export type AlbumSearchError = z.infer<typeof albumSearchErrorSchema>;

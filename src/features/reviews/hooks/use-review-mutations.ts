@@ -56,7 +56,7 @@ function invalidateReviewLists(queryClient: QueryClient, trackId: string) {
   ]);
 }
 
-export function reviewMutationsKey(trackId: string | null) {
+function reviewMutationsKey(trackId: string | null) {
   return ['reviews', 'track', trackId ?? 'unavailable'] as const;
 }
 

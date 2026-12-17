@@ -4,7 +4,7 @@ import type { TrackSearchResult as ApiTrackSearchResult } from '@/lib/api/genera
 
 export const trackSearchQuerySchema = z.string().trim().min(1);
 
-export const trackSearchResultSchema: z.ZodType<ApiTrackSearchResult> = z.object({
+const trackSearchResultSchema: z.ZodType<ApiTrackSearchResult> = z.object({
   mbid: z.string().uuid(),
   title: z.string(),
   artist_name: z.string(),
@@ -22,4 +22,3 @@ export const trackSearchErrorSchema = z.object({
 });
 
 export type TrackSearchItem = z.infer<typeof trackSearchResultSchema>;
-export type TrackSearchError = z.infer<typeof trackSearchErrorSchema>;
