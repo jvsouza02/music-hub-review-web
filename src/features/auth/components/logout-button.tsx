@@ -3,8 +3,20 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { authMessageSchema } from '@/features/auth/schemas/auth.schema';
 import { withBasePath } from '@/lib/app-path';
+
+function getAuthMessage(payload: unknown): string | null {
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    !('message' in payload) ||
+    typeof payload.message !== 'string'
+  ) {
+    return null;
+  }
+
+  return payload.message;
+}
 
 type LogoutButtonProps = {
   csrfToken: string;
@@ -34,10 +46,10 @@ export function LogoutButton({ csrfToken, onLoggedOut }: LogoutButtonProps) {
       });
 
       const body: unknown = await response.json().catch(() => null);
-      const parsed = authMessageSchema.safeParse(body);
+      const message = getAuthMessage(body);
 
-      if (!response.ok || !parsed.success) {
-        setError(parsed.success ? parsed.data.message : 'Não foi possível encerrar a sessão.');
+      if (!response.ok || message === null) {
+        setError(message ?? 'Não foi possível encerrar a sessão.');
 
         return;
       }

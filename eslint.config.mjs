@@ -20,6 +20,13 @@ export default defineConfig([
       '@typescript-eslint/no-explicit-any': 'off',
     },
   },
+  {
+    files: ['src/lib/cn-tables.ts'],
+    rules: {
+      // cn build emits an anonymous default-exported table by design.
+      'import/no-anonymous-default-export': 'off',
+    },
+  },
   globalIgnores([
     '.next/**',
     'out/**',

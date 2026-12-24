@@ -1,3 +1,4 @@
+import { withCn } from 'cn/next';
 import type { NextConfig } from 'next';
 
 function getConfiguredBasePath(): string {
@@ -63,4 +64,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withCn(nextConfig, {
+  content: ['src/**/*.{js,jsx,ts,tsx}'],
+  out: 'src/lib/cn-tables.ts',
+});

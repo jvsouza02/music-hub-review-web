@@ -11,9 +11,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "typecheck": "pnpm run cn:build && tsc --noEmit",
+    "test": "pnpm run cn:build && vitest run",
+    "test:watch": "pnpm run cn:build && vitest",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "format": "prettier --write .",
@@ -21,7 +21,8 @@
     "audit": "pnpm audit --audit-level high",
     "api:generate": "openapi-ts",
     "e2e:performance": "playwright test --config=playwright.performance.config.ts",
-    "e2e:performance:report": "playwright show-report playwright-performance-report"
+    "e2e:performance:report": "playwright show-report playwright-performance-report",
+    "cn:build": "cn build --content \"src/**/*.{js,jsx,ts,tsx}\" --out src/lib/cn-tables.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
